@@ -32,13 +32,11 @@ button.out{background:#3a3340}button.sec{background:#fbe6fb;color:#a000a0}
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-window.onerror = (m, s, l) => alert("Fout regel " + l + ": " + m);
-window.onunhandledrejection = e => alert("Async fout: " + (e.reason?.message || e.reason));
-
 const SUPABASE_URL="https://aalyfgtulrlmpkegkzub.supabase.co", SUPABASE_KEY="sb_publishable_bkZUQu-mzukYkvwfQHzPhw_Z9I84E0c";
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const V_TYPE={verlof:"Verlof (betaald)",vervangfeestdag:"Vervangfeestdag",recup:"Inhaalrust (recup)",ziekte:"Ziektemelding"};
+const T={dag_start:"Werkdag gestart",dag_einde:"Werkdag afgesloten",werf_aan:"Aangekomen op werf",werf_af:"Vertrokken van werf",pauze_start:"Pauze gestart",pauze_einde:"Pauze beëindigd"};
 let me,prof,plaatsen=[],regs=[],aanvragen=[],msg=null,vMsg=null,sel=null,wisselSel=null,tab="klok";
 const hm=d=>new Date(d).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"}), dur=m=>Math.floor(m/60)+"u "+String(Math.round(m%60)).padStart(2,"0")+"m";
 let recupMinuten = 0;
