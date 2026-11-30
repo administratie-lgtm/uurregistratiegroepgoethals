@@ -351,7 +351,7 @@ function klokDetails(lijst) {
   (afwLijst || []).forEach(a => afwAlle[a.datum] = a);
 
    const alleDagenKeys = Object.keys(perDagAlle).sort();
-  const eersteKlokDag = alleDagenKeys.length ? alleDagenKeys : null;
+   const eersteKlokDag = alleDagenKeys.length ? alleDagenKeys.at(0) : null;
   const effectieveStart = (!eersteKlokDag || eersteKlokDag > resetVanaf) ? eersteKlokDag : resetVanaf;
 
   let cur = effectieveStart ? new Date(effectieveStart + "T12:00:00") : new Date("2099-01-01T12:00:00");
