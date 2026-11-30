@@ -43,7 +43,7 @@ let recupMinuten = 0;
 function belFeestdagen(jaar){
   const a=jaar%19,b=Math.floor(jaar/100),c=jaar%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
   const p=new Date(jaar,Math.floor((h+l-7*m+114)/31)-1,((h+l-7*m+114)%31)+1),add=(dt,n)=>new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()+n),key=dt=>`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`,map={};
-  new Array(new Array(new Date(jaar,0,1),1),new Array(add(p,1),1),new Array(new Date(jaar,4,1),1),new Array(add(p,39),1),new Array(add(p,50),1),new Array(new Date(jaar,6,21),1),new Array(new Date(jaar,7,15),1),new Array(new Date(jaar,10,1),1),new Array(new Date(jaar,10,11),1),new Array(new Date(jaar,11,25),1)).forEach(x=>map[key(x.at[0])]=true);
+  new Array(new Array(new Date(jaar,0,1),1),new Array(add(p,1),1),new Array(new Date(jaar,4,1),1),new Array(add(p,39),1),new Array(add(p,50),1),new Array(new Date(jaar,6,21),1),new Array(new Date(jaar,7,15),1),new Array(new Date(jaar,10,1),1),new Array(new Date(jaar,10,11),1),new Array(new Date(jaar,11,25),1)).forEach(x=>map[key(x.at(0))]=true);
   return map;
 }
 function planMinDag(p,dt){
