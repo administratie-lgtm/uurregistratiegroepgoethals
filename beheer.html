@@ -28,15 +28,15 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const DAGEN=["ma","di","wo","do","vr","za","zo"],DAG_LABEL={ma:"Ma",di:"Di",wo:"Wo",do:"Do",vr:"Vr",za:"Za",zo:"Zo"};
 const STD_WEEK={ma:8,di:8,wo:8,do:8,vr:6,za:0,zo:0};
 let me,mensen=[],plaatsen=[],msg=null;
-let nRooster={startdatum:new Date().toISOString().split("T"),weken:[{...STD_WEEK}]};
+let nRooster={startdatum:new Date().toISOString().split("T").at(0),weken:[{...STD_WEEK}]};
 function zetNieuwCyclusLengte(n){
   const a=parseInt(n,10)||1;
-  while(nRooster.weken.length<a)nRooster.weken.push({...nRooster.weken});
+  while(nRooster.weken.length<a)nRooster.weken.push({...nRooster.weken.at(0)});
   nRooster.weken=nRooster.weken.slice(0,a);
   tekenNieuwRooster();
 }
 function kopieerNieuwWeek1(){
-  for(let i=1;i<nRooster.weken.length;i++)nRooster.weken[i]={...nRooster.weken};
+  for(let i=1;i<nRooster.weken.length;i++)nRooster.weken[i]={...nRooster.weken.at(0)};
   tekenNieuwRooster();
 }
 function tekenNieuwRooster(){
@@ -46,11 +46,11 @@ function tekenNieuwRooster(){
   box.innerHTML=`
     <div style="font-weight:600;margin-bottom:8px;font-size:14px">Uurrooster instellen</div>
     <div class="g" style="margin-bottom:8px">
-      <div><label>Cyclus (aantal weken)</label><select onchange="zetNieuwCyclusLengte(this.value)">${[1,2,4,5].map(n=>`<option value="${n}" ${nRooster.weken.length===n?"selected":""}>${n===1?"1 week (vast rooster)":n+" weken cyclus"}</option>`).join("")}</select></div>
+      <div><label>Cyclus (aantal weken)</label><select onchange="zetNieuwCyclusLengte(this.value)">${new Array(1,2,4,5).map(n=>`<option value="${n}" ${nRooster.weken.length===n?"selected":""}>${n===1?"1 week (vast rooster)":n+" weken cyclus"}</option>`).join("")}</select></div>
       <div><label>Startdatum Week 1 (maandag)</label><input type="date" value="${esc(nRooster.startdatum)}" onchange="nRooster.startdatum=this.value"></div>
     </div>
     ${nRooster.weken.length>1?`<button type="button" class="s" style="margin-bottom:8px" onclick="kopieerNieuwWeek1()">Kopieer Week 1 naar alle weken</button>`:""}
-    ${nRooster.weken.map((w,i)=>`<div style="border:1px solid #e6dde6;border-radius:10px;padding:8px;margin-bottom:8px;background:#fff"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>Week \${i+1}</b><span class="mu">Totaal: \${DAGEN.reduce((s,d)=>s+(Number(w[d])||0),0)} u</span></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">\${DAGEN.map(d=>`<div><label style="text-align:center">${DAG_LABEL[d]}</label><input type="number" step="0.25" min="0" max="24" style="padding:6px;text-align:center" value="${w[d]??0}" onchange="nRooster.weken[${i}]['${d}']=parseFloat(this.value)||0;tekenNieuwRooster()"></div>`).join("")}</div></div>`).join("")}
+    ${nRooster.weken.map((w,i)=>`<div style="border:1px solid #e6dde6;border-radius:10px;padding:8px;margin-bottom:8px;background:#fff"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>Week ${i+1}</b><span class="mu">Totaal: ${DAGEN.reduce((s,d)=>s+(Number(w[d])||0),0)} u</span></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">${DAGEN.map(d=>`<div><label style="text-align:center">${DAG_LABEL[d]}</label><input type="number" step="0.25" min="0" max="24" style="padding:6px;text-align:center" value="${w[d]??0}" onchange="nRooster.weken.at(${i})['${d}']=parseFloat(this.value)||0;tekenNieuwRooster()"></div>`).join("")}</div></div>`).join("")}
     <div class="mu">Gemiddeld per week: <b>${gem} uur</b></div>`;
 }
 const geenLogin=e=>!e||e.endsWith("@geen-login.invalid");
@@ -71,12 +71,12 @@ async function voegToe(){
   let nieuwId=r&&r.id;
   if(!nieuwId){
     const{data:gevonden}=await db.from("profiles").select("id").eq("naam",v.naam).order("id",{ascending:false}).limit(1);
-    if(gevonden&&gevonden.length) nieuwId=gevonden.id;
+        if(gevonden&&gevonden.length) nieuwId=gevonden.at(0).id;
   }
   if(nieuwId){
     await db.from("profiles").update({rooster:nRooster}).eq("id",nieuwId);
   }
-  nRooster={startdatum:new Date().toISOString().split("T"),weken:[{...STD_WEEK}]};
+    nRooster={startdatum:new Date().toISOString().split("T").at(0),weken:[{...STD_WEEK}]};
   await klaar(r,email?"Uitnodiging verstuurd naar "+email+" en uurrooster opgeslagen.":"Medewerker aangemaakt (enkel tablet) en uurrooster opgeslagen. Druk de badge af via badges.html.")
 }
 async function upd(id,veld,val){const{error}=await db.from("profiles").update({[veld]:val||null}).eq("id",id);await klaar(error?{fout:error.message}:null,"Opgeslagen")}
