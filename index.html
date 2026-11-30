@@ -55,20 +55,23 @@ function planMinDag(p,dt){
 }
 async function berekenRecupSaldo(){
   if(!prof)return;
+  recupMinuten=Math.round((Number(prof.overurensaldo)||0)*60);
+  if(tab==="verlof")render();
   const vanaf=prof.overuren_vanaf||"2026-01-01",nu=new Date(),totIso=`${nu.getFullYear()}-${String(nu.getMonth()+1).padStart(2,"0")}-${String(nu.getDate()).padStart(2,"0")}`;
-  const{data:reg}=await db.from("registraties").select("tijd,type").eq("user_id",me.id).gte("tijd",new Date(vanaf+"T00:00:00").toISOString()).order("tijd",{ascending:true});
-  const{data:afw}=await db.from("afwezigheden").select("datum,type,uren").eq("user_id",me.id).gte("datum",vanaf).lte("datum",totIso);
-  let totMin=Math.round((Number(prof.overurensaldo)||0)*60);
+  const{data:reg,error:e1}=await db.from("registraties").select("tijd,type").eq("user_id",me.id).gte("tijd",new Date(vanaf+"T00:00:00").toISOString()).order("tijd",{ascending:true});
+  const{data:afw}=await db.from("afwezigheden").select("*").eq("user_id",me.id).gte("datum",vanaf).lte("datum",totIso);
+  if(e1)return;
+  let totMin=recupMinuten;
   const perDag={},afwMap={};
-  (reg||[]).forEach(r=>{const dt=new Date(r.tijd),k=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;(perDag[k]=perDag[k]||new Array()).push({...r,dt});});
-  (afw||[]).forEach(a=>afwMap[a.datum]=a);
-  const keys=Object.keys(perDag).sort(),eerste=keys.length?keys[0]:null,start=(!eerste||eerste>vanaf)?eerste:vanaf;
-  if(!start){recupMinuten=totMin;return;}
+  (reg||new Array()).forEach(r=>{const dt=new Date(r.tijd),k=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;let l=Reflect.get(perDag,k);if(!l){l=new Array();Reflect.set(perDag,k,l);}l.push({...r,dt});});
+  (afw||new Array()).forEach(a=>Reflect.set(afwMap,a.datum,a));
+  const keys=Object.keys(perDag).sort(),eerste=keys.length?keys.at(0):null,start=(!eerste||eerste>vanaf)?eerste:vanaf;
+  if(!start)return;
   let cur=new Date(start+"T12:00:00");
   const eind=new Date(nu.getFullYear(),nu.getMonth(),nu.getDate(),12,0,0);
   while(cur<=eind){
     const k=`${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,"0")}-${String(cur.getDate()).padStart(2,"0")}`;
-    const fd=belFeestdagen(cur.getFullYear())[k],a=afwMap[k],plan=planMinDag(prof,cur),l=perDag[k]||new Array();
+    const fd=Reflect.get(belFeestdagen(cur.getFullYear()),k),a=Reflect.get(afwMap,k),plan=planMinDag(prof,cur),l=Reflect.get(perDag,k)||new Array();
     let nMin=0,bMin=0,st=null,pMin=0,ps=null;
     l.forEach(x=>{
       if(x.type==="dag_start"||x.type==="werf_aan"){if(!st)st=x.dt;}
@@ -85,6 +88,7 @@ async function berekenRecupSaldo(){
     cur.setDate(cur.getDate()+1);
   }
   recupMinuten=totMin;
+  if(tab==="verlof")render();
 }
 async function init(){const{data:{session}}=await db.auth.getSession();if(!session)return login();me=session.user;await load();render()}
 function login(){$("app").innerHTML=`<div class="card"><h2>Aanmelden</h2><input id="em" type="email" placeholder="E-mail"><input id="pw" type="password" placeholder="Wachtwoord"><button onclick="inlog()">Aanmelden</button><div id="lm"></div></div>`}
