@@ -188,6 +188,21 @@ async function annuleerAanvraag(id){
   await db.from("verlofaanvragen").delete().eq("id",id);
   await load();render();
 }
+async function voegAttestToe(id,inp){
+  const bestand=inp&&inp.files?inp.files.at(0):null;
+  if(!bestand)return;
+  vMsg={c:"warn",t:"Doktersattest uploaden…"};render();
+  const veiligNaam=bestand.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+  const pad=`${me.id}/${Date.now()}_${veiligNaam}`;
+  const{error:upErr}=await db.storage.from("doktersbriefjes").upload(pad,bestand);
+  if(upErr){vMsg={c:"bad",t:"Uploaden mislukt: "+upErr.message};return render()}
+  const{error}=await db.from("verlofaanvragen").update({attest_pad:pad}).eq("id",id);
+  if(error){vMsg={c:"bad",t:error.message};return render()}
+  const a=aanvragen.find(x=>x.id===id)||{type:"ziekte",start_datum:"",eind_datum:""};
+  db.functions.invoke("meld-aanvraag",{body:{type:a.type,start_datum:a.start_datum,eind_datum:a.eind_datum,uren_per_dag:a.uren_per_dag,reden:(a.reden?a.reden+" – ":"")+"Doktersattest nagezonden",attest_pad:pad}});
+  vMsg={c:"ok",t:"Doktersattest toegevoegd!"};
+  await load();render();
+}
 function render(){
   const nav=`<div class="tabs"><button class="${tab==="klok"?"":"sec"}" onclick="tab='klok';render()">⏱ Klokken</button><button class="${tab==="verlof"?"":"sec"}" onclick="tab='verlof';render()">📅 Verlof & Recup</button></div>`;
   if(tab==="verlof"){
@@ -207,11 +222,10 @@ function render(){
       <label class="mu">Uren per dag (leeg = volle dag)</label><input id="v_uren" type="number" step="0.25" min="0" max="24" placeholder="Leeg laten voor volle dag">
       <label class="mu">Reden / opmerking (optioneel)</label><input id="v_reden" placeholder="Bv. halve dag / vakantie / ziekte">
       ${btn("Aanvraag versturen","vraagVerlofAan()")}${vMsg?`<div class="msg ${vMsg.c}">${esc(vMsg.t)}</div>`:""}</div>
-    <div class="card"><b>Mijn aanvragen</b>${aanvragen.map(a=>`<div class="row"><div style="display:flex;justify-content:space-between"><b>${esc(V_TYPE[a.type]||a.type)}</b>${stB(a.status)}</div><div class="mu">${fmtD(a.start_datum)}${a.eind_datum!==a.start_datum?" t/m "+fmtD(a.eind_datum):""}${a.uren_per_dag?" · "+a.uren_per_dag+"u/dag":""}</div>${a.reden?`<div class="mu">“${esc(a.reden)}”</div>`:""}${a.status==="in_behandeling"?`<button class="sec" style="padding:6px;margin-top:6px;font-size:13px" onclick="annuleerAanvraag('${a.id}')">Intrekken</button>`:""}</div>`).join("")||'<div class="mu">Nog geen aanvragen.</div>'}</div>
+      <div class="card"><b>Mijn aanvragen</b>${aanvragen.map(a=>`<div class="row"><div style="display:flex;justify-content:space-between"><b>${esc(V_TYPE[a.type]||a.type)}</b>${stB(a.status)}</div><div class="mu">${fmtD(a.start_datum)}${a.eind_datum!==a.start_datum?" t/m "+fmtD(a.eind_datum):""}${a.uren_per_dag?" · "+a.uren_per_dag+"u/dag":""}</div>${a.reden?`<div class="mu">“${esc(a.reden)}”</div>`:""}${a.type==="ziekte"&&!a.attest_pad?`<label style="display:inline-block;margin:6px 6px 0 0;padding:6px 10px;border-radius:8px;background:#fbe6fb;color:#a000a0;font-size:13px;font-weight:600;cursor:pointer">+ Doktersattest toevoegen<input type="file" accept="image/*,.pdf" capture="environment" style="display:none" onchange="voegAttestToe('${a.id}',this)"></label>`:""}${a.attest_pad?`<div class="mu" style="color:#2f7d4f;margin-top:4px">✓ Doktersattest toegevoegd</div>`:""}${a.status==="in_behandeling"?`<button class="sec" style="padding:6px;margin-top:6px;font-size:13px" onclick="annuleerAanvraag('${a.id}')">Intrekken</button>`:""}</div>`).join("")||'<div class="mu">Nog geen aanvragen.</div>'}</div>
     <button class="sec" onclick="db.auth.signOut().then(login)">Afmelden</button>`;
     return;
   }
-
   const st=state(),c=calc(st),start=prof&&plaatsen.find(x=>x.id===prof.standaard_plaats_id),werven=plaatsen.filter(x=>x.type==="werf"),pn=id=>(plaatsen.find(x=>x.id===id)||{}).naam;
   const ended=st.day&&st.day.e!==null;let b="";
   if(!st.day)b=btn("Dag starten","klok('dag_start','auto')");
