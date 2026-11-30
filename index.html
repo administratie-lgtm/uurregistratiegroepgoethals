@@ -35,7 +35,7 @@ button.out{background:#3a3340}button.sec{background:#fbe6fb;color:#a000a0}
 const SUPABASE_URL="https://aalyfgtulrlmpkegkzub.supabase.co", SUPABASE_KEY="sb_publishable_bkZUQu-mzukYkvwfQHzPhw_Z9I84E0c";
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const T={dag_start:"Dag gestart",dag_einde:"Dag beëindigd",werf_aan:"Aangekomen op werf",werf_af:"Werf verlaten",pauze_start:"Pauze gestart",pauze_einde:"Pauze beëindigd"};
+const V_TYPE={verlof:"Verlof (betaald)",vervangfeestdag:"Vervangfeestdag",recup:"Inhaalrust (recup)",ziekte:"Ziektemelding"};
 const V_TYPE={verlof:"Verlof (betaald)",vervangfeestdag:"Vervangfeestdag",recup:"Inhaalrust (recup)"};
 let me,prof,plaatsen=[],regs=[],aanvragen=[],msg=null,vMsg=null,sel=null,wisselSel=null,tab="klok";
 const hm=d=>new Date(d).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"}), dur=m=>Math.floor(m/60)+"u "+String(Math.round(m%60)).padStart(2,"0")+"m";
@@ -161,10 +161,20 @@ async function wisselWerf(oudeId, nieuweId){
 async function vraagVerlofAan(){
   const type=$("v_type").value, start=$("v_start").value, eind=$("v_eind").value||start;
   const urenVal=$("v_uren").value, reden=$("v_reden").value.trim();
+  const bestandEl=$("v_attest"), bestand=bestandEl&&bestandEl.files?bestandEl.files.at(0):null;
   if(!start){vMsg={c:"bad",t:"Kies een startdatum."};return render()}
   if(eind<start){vMsg={c:"bad",t:"Einddatum mag niet voor startdatum liggen."};return render()}
-  const{error}=await db.from("verlofaanvragen").insert({user_id:me.id,type,start_datum:start,eind_datum:eind,uren_per_dag:urenVal?parseFloat(urenVal):null,reden:reden||null});
-  vMsg=error?{c:"bad",t:error.message}:{c:"ok",t:"Aanvraag ingediend!"};
+  let attestPad=null;
+  if(bestand){
+    vMsg={c:"warn",t:"Doktersattest uploaden…"};render();
+    const veiligNaam=bestand.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+    const pad=`${me.id}/${Date.now()}_${veiligNaam}`;
+    const{error:upErr}=await db.storage.from("doktersbriefjes").upload(pad,bestand);
+    if(upErr){vMsg={c:"bad",t:"Uploaden mislukt: "+upErr.message};return render()}
+    attestPad=pad;
+  }
+  const{error}=await db.from("verlofaanvragen").insert({user_id:me.id,type,start_datum:start,eind_datum:eind,uren_per_dag:urenVal?parseFloat(urenVal):null,reden:reden||null,attest_pad:attestPad});
+  vMsg=error?{c:"bad",t:error.message}:{c:"ok",t:type==="ziekte"?"Ziektemelding verstuurd!":"Aanvraag ingediend!"};
   await load();render();
 }
 async function annuleerAanvraag(id){
@@ -181,11 +191,15 @@ function render(){
     const stB=s=>s==="goedgekeurd"?'<span class="badge b-ok">Goedgekeurd</span>':s==="afgewezen"?'<span class="badge b-nee">Afgewezen</span>':'<span class="badge b-wacht">In behandeling</span>';
     $("app").innerHTML=`${nav}<div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><div class="mu">Beschikbaar verlofsaldo</div><div class="big" style="font-size:28px">${saldo} uur</div></div><div style="border-left:1px solid #dfe3dd;padding-left:12px"><div class="mu">Beschikbaar recupsaldo</div><div class="big" style="font-size:28px">${recupTxt}</div></div></div>
     <div class="card"><b>Nieuwe aanvraag</b>
-      <label class="mu">Soort</label><select id="v_type"><option value="verlof">Verlof (betaald)</option><option value="vervangfeestdag">Vervangfeestdag</option><option value="recup">Inhaalrust (recup)</option></select>
+      <label class="mu">Soort</label><select id="v_type" onchange="$('attest-vak').style.display=this.value==='ziekte'?'block':'none'"><option value="verlof">Verlof (betaald)</option><option value="vervangfeestdag">Vervangfeestdag</option><option value="recup">Inhaalrust (recup)</option><option value="ziekte">Ziektemelding</option></select>
       <label class="mu">Vanaf</label><input id="v_start" type="date" value="${vandaag}" onchange="$('v_eind').value=this.value">
       <label class="mu">Tot en met</label><input id="v_eind" type="date" value="${vandaag}">
+      <div id="attest-vak" style="display:none;margin:6px 0;padding:10px;background:#fdf7fd;border:1px dashed #c800c8;border-radius:10px">
+      <label class="mu" style="color:#a000a0;font-weight:600">Doktersattest (foto nemen of bestand kiezen)</label>
+      <input id="v_attest" type="file" accept="image/*,.pdf" capture="environment">
+      </div>
       <label class="mu">Uren per dag (leeg = volle dag)</label><input id="v_uren" type="number" step="0.25" min="0" max="24" placeholder="Leeg laten voor volle dag">
-      <label class="mu">Reden (optioneel)</label><input id="v_reden" placeholder="Bv. halve dag / vakantie">
+      <label class="mu">Reden / opmerking (optioneel)</label><input id="v_reden" placeholder="Bv. halve dag / vakantie / ziekte">
       ${btn("Aanvraag versturen","vraagVerlofAan()")}${vMsg?`<div class="msg ${vMsg.c}">${esc(vMsg.t)}</div>`:""}</div>
     <div class="card"><b>Mijn aanvragen</b>${aanvragen.map(a=>`<div class="row"><div style="display:flex;justify-content:space-between"><b>${esc(V_TYPE[a.type]||a.type)}</b>${stB(a.status)}</div><div class="mu">${fmtD(a.start_datum)}${a.eind_datum!==a.start_datum?" t/m "+fmtD(a.eind_datum):""}${a.uren_per_dag?" · "+a.uren_per_dag+"u/dag":""}</div>${a.reden?`<div class="mu">“${esc(a.reden)}”</div>`:""}${a.status==="in_behandeling"?`<button class="sec" style="padding:6px;margin-top:6px;font-size:13px" onclick="annuleerAanvraag('${a.id}')">Intrekken</button>`:""}</div>`).join("")||'<div class="mu">Nog geen aanvragen.</div>'}</div>
     <button class="sec" onclick="db.auth.signOut().then(login)">Afmelden</button>`;
