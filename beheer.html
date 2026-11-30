@@ -46,7 +46,7 @@ function tekenNieuwRooster(){
   box.innerHTML=`
     <div style="font-weight:600;margin-bottom:8px;font-size:14px">Uurrooster instellen</div>
     <div class="g" style="margin-bottom:8px">
-      <div><label>Cyclus (aantal weken)</label><select onchange="zetNieuwCyclusLengte(this.value)">${.map(n=>`<option value="\${n}" nRooster.weken.length===n?"selected":"">{n===1?"1 week (vast rooster)":n+" weken cyclus"}</option>`).join("")}</select></div>
+      <div><label>Cyclus (aantal weken)</label><select onchange="zetNieuwCyclusLengte(this.value)">${[1,2,4,5].map(n=>`<option value="${n}" ${nRooster.weken.length===n?"selected":""}>${n===1?"1 week (vast rooster)":n+" weken cyclus"}</option>`).join("")}</select></div>
       <div><label>Startdatum Week 1 (maandag)</label><input type="date" value="${esc(nRooster.startdatum)}" onchange="nRooster.startdatum=this.value"></div>
     </div>
     ${nRooster.weken.length>1?`<button type="button" class="s" style="margin-bottom:8px" onclick="kopieerNieuwWeek1()">Kopieer Week 1 naar alle weken</button>`:""}
