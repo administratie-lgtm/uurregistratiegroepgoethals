@@ -79,7 +79,7 @@ async function voegToe(){
     nRooster={startdatum:new Date().toISOString().split("T").at(0),weken:[{...STD_WEEK}]};
   await klaar(r,email?"Uitnodiging verstuurd naar "+email+" en uurrooster opgeslagen.":"Medewerker aangemaakt (enkel tablet) en uurrooster opgeslagen. Druk de badge af via badges.html.")
 }
-async function upd(id,veld,val){const{error}=await db.from("profiles").update({[veld]:val||null}).eq("id",id);await klaar(error?{fout:error.message}:null,"Opgeslagen")}
+async function upd(id,veld,val){const{error}=await db.from("profiles").update({[veld]:val===""?null:val}).eq("id",id);await klaar(error?{fout:error.message}:null,"Opgeslagen")}
 async function hernoem(id){const n=prompt("Nieuwe naam");if(!n||!n.trim())return;await upd(id,"naam",n.trim())}
 async function pin(id){const p=prompt("Nieuwe pincode (4 tot 6 cijfers)");if(!p)return;const{error}=await db.rpc("zet_pin",{p_uid:id,p_pin:p});await klaar(error?{fout:error.message}:null,"Pincode ingesteld")}
 async function badge(id){if(!confirm("Nieuwe badge maken? De oude badge werkt dan niet meer."))return;const{error}=await db.rpc("nieuwe_badge",{p_uid:id});await klaar(error?{fout:error.message}:null,"Nieuwe badge aangemaakt. Druk hem af via badges.html.")}
