@@ -800,6 +800,7 @@ async function laadVerlofAanvragen() {
         </span>
       </div>
       <div>
+        ${a.attest_pad?`<button type="button" style="background:#7b1fa2;color:#fff;border:0;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600" onclick="openAttest('${a.attest_pad}')">Doktersattest</button>`:""}
         <button class="sec" onclick="verwerkAanvraag('${a.id}', true)">Goedkeuren</button>
         <button style="background:#c62828" onclick="verwerkAanvraag('${a.id}', false)">Afwijzen</button>
       </div>
@@ -822,7 +823,11 @@ function berekenVerlofDagen(persoon, startStr, eindStr, vasteUren) {
   }
   return res;
 }
-
+async function openAttest(pad){
+  const{data,error}=await db.storage.from("doktersbriefjes").createSignedUrl(pad,300);
+  if(error||!data?.signedUrl)return alert("Kon doktersattest niet openen: "+(error?.message||"onbekend"));
+  window.open(data.signedUrl,"_blank");
+}
 async function verwerkAanvraag(id, goedkeuren) {
   const { data: aanvraag } = await db.from("verlofaanvragen").select("*").eq("id", id).single();
   if (!aanvraag) return;
