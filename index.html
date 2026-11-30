@@ -202,7 +202,8 @@ async function voegAttestToe(id,inp){
   await load();render();
 }
 function render(){
-  const nav=`<div class="tabs"><button class="${tab==="klok"?"":"sec"}" onclick="tab='klok';render()">⏱ Klokken</button><button class="${tab==="verlof"?"":"sec"}" onclick="tab='verlof';render()">📅 Verlof & Recup</button></div>`;
+  const isMgr=prof&&(prof.rol==="manager"||prof.rol==="admin");
+  const nav=`<div class="tabs"><button class="${tab==="klok"?"":"sec"}" onclick="tab='klok';render()">⏱ Klokken</button><button class="${tab==="verlof"?"":"sec"}" onclick="tab='verlof';render()">📅 Verlof &amp; Recup</button>${isMgr?`<button class="sec" onclick="location.href='manager.html'">👥 Team</button>`:""}</div>`;
   if(tab==="verlof"){
     const saldo=prof?.verlofsaldo!=null?Number(prof.verlofsaldo):0, vandaag=new Date().toISOString().slice(0,10);
     const recupTxt=(recupMinuten<0?"-":"")+Math.floor(Math.abs(recupMinuten)/60)+"u "+String(Math.abs(recupMinuten)%60).padStart(2,"0")+"m";
