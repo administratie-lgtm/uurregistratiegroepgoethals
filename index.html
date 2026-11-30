@@ -36,7 +36,6 @@ const SUPABASE_URL="https://aalyfgtulrlmpkegkzub.supabase.co", SUPABASE_KEY="sb_
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const V_TYPE={verlof:"Verlof (betaald)",vervangfeestdag:"Vervangfeestdag",recup:"Inhaalrust (recup)",ziekte:"Ziektemelding"};
-const V_TYPE={verlof:"Verlof (betaald)",vervangfeestdag:"Vervangfeestdag",recup:"Inhaalrust (recup)"};
 let me,prof,plaatsen=[],regs=[],aanvragen=[],msg=null,vMsg=null,sel=null,wisselSel=null,tab="klok";
 const hm=d=>new Date(d).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"}), dur=m=>Math.floor(m/60)+"u "+String(Math.round(m%60)).padStart(2,"0")+"m";
 let recupMinuten = 0;
