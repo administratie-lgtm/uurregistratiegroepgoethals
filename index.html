@@ -187,7 +187,7 @@ async function annuleerAanvraag(id){
   await load();render();
 }
 async function voegAttestToe(id,inp){
-  const bestand=inp&&inp.files?inp.files.at(0):null;
+  const bestand=inp&&inp.files?inp.files.item(0):null;
   if(!bestand)return;
   vMsg={c:"warn",t:"Doktersattest uploaden…"};render();
   const veiligNaam=bestand.name.replace(/[^a-zA-Z0-9._-]/g,"_");
