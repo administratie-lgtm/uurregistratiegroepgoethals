@@ -79,7 +79,8 @@ async function berekenRecupSaldo(){
     if(bMin>0){let tp=Math.round(pMin);if(bMin>360&&tp<30)tp=30;nMin=Math.max(0,Math.round(bMin)-tp);}
     let gMin=fd?plan:0;
     if(a&&a.type!=="onbetaald")gMin=a.uren!=null&&a.uren!==""?Math.round(Number(a.uren)*60):plan;
-    const isVandaag=k===totIso,nogBezig=isVandaag&&nMin===0&&l.length>0;
+    const dagAfgesloten=l.some(x=>x.type==="dag_einde");
+    const isVandaag=k===totIso,nogBezig=isVandaag&&!dagAfgesloten;
     if(!(nogBezig&&!a&&!fd))totMin+=(nMin+gMin)-plan;
     cur.setDate(cur.getDate()+1);
   }
@@ -115,7 +116,7 @@ async function load(){  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const gi
 
   regs = alles.slice(startIdx);
   sel = sel || (plaatsen.find(x => x.type === "werf") || {}).id;
-    await berekenRecupSaldo();
+  berekenRecupSaldo().then(()=>{if(tab==="verlof")render()});
 }
 
 function state(){let day=null,done=0,w=null,p=null,werven=[],paus=[];
