@@ -39,6 +39,52 @@ const T={dag_start:"Dag gestart",dag_einde:"Dag beëindigd",werf_aan:"Aangekomen
 const V_TYPE={verlof:"Verlof (betaald)",vervangfeestdag:"Vervangfeestdag",recup:"Inhaalrust (recup)"};
 let me,prof,plaatsen=[],regs=[],aanvragen=[],msg=null,vMsg=null,sel=null,wisselSel=null,tab="klok";
 const hm=d=>new Date(d).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"}), dur=m=>Math.floor(m/60)+"u "+String(Math.round(m%60)).padStart(2,"0")+"m";
+let recupMinuten = 0;
+function belFeestdagen(jaar){
+  const a=jaar%19,b=Math.floor(jaar/100),c=jaar%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+  const p=new Date(jaar,Math.floor((h+l-7*m+114)/31)-1,((h+l-7*m+114)%31)+1),add=(dt,n)=>new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()+n),key=dt=>`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`,map={};
+  new Array(new Array(new Date(jaar,0,1),1),new Array(add(p,1),1),new Array(new Date(jaar,4,1),1),new Array(add(p,39),1),new Array(add(p,50),1),new Array(new Date(jaar,6,21),1),new Array(new Date(jaar,7,15),1),new Array(new Date(jaar,10,1),1),new Array(new Date(jaar,10,11),1),new Array(new Date(jaar,11,25),1)).forEach(x=>map[key(x.at(0))]=true);
+  return map;
+}
+function planMinDag(p,dt){
+  const r=p&&p.rooster,keys=new Array("zo","ma","di","wo","do","vr","za");
+  if(!r||!Array.isArray(r.weken)||!r.weken.length)return 0;
+  const sp=(r.startdatum||"2026-01-05").split("-").map(Number);
+  const wNr=Math.floor((Date.UTC(dt.getFullYear(),dt.getMonth(),dt.getDate())-Date.UTC(sp.at(0),(sp.at(1)||1)-1,sp.at(2)||5))/604800000),len=r.weken.length;
+  return Math.round((Number(r.weken.at(((wNr%len)+len)%len)?.[keys.at(dt.getDay())])||0)*60);
+}
+async function berekenRecupSaldo(){
+  if(!prof)return;
+  const vanaf=prof.overuren_vanaf||"2026-01-01",nu=new Date(),totIso=`${nu.getFullYear()}-${String(nu.getMonth()+1).padStart(2,"0")}-${String(nu.getDate()).padStart(2,"0")}`;
+  const{data:reg}=await db.from("registraties").select("tijd,type").eq("user_id",me.id).gte("tijd",new Date(vanaf+"T00:00:00").toISOString()).order("tijd",{ascending:true});
+  const{data:afw}=await db.from("afwezigheden").select("datum,type,uren").eq("user_id",me.id).gte("datum",vanaf).lte("datum",totIso);
+  let totMin=Math.round((Number(prof.overurensaldo)||0)*60);
+  const perDag={},afwMap={};
+  (reg||[]).forEach(r=>{const dt=new Date(r.tijd),k=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;(perDag[k]=perDag[k]||new Array()).push({...r,dt});});
+  (afw||[]).forEach(a=>afwMap[a.datum]=a);
+  const keys=Object.keys(perDag).sort(),eerste=keys.length?keys.at(0):null,start=(!eerste||eerste>vanaf)?eerste:vanaf;
+  if(!start){recupMinuten=totMin;return;}
+  let cur=new Date(start+"T12:00:00");
+  const eind=new Date(nu.getFullYear(),nu.getMonth(),nu.getDate(),12,0,0);
+  while(cur<=eind){
+    const k=`${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,"0")}-${String(cur.getDate()).padStart(2,"0")}`;
+    const fd=belFeestdagen(cur.getFullYear())[k],a=afwMap[k],plan=planMinDag(prof,cur),l=perDag[k]||new Array();
+    let nMin=0,bMin=0,st=null,pMin=0,ps=null;
+    l.forEach(x=>{
+      if(x.type==="dag_start"||x.type==="werf_aan"){if(!st)st=x.dt;}
+      if(x.type==="dag_einde"||x.type==="werf_af"){if(st){bMin+=(x.dt-st)/60000;st=null;}}
+      if(x.type==="pauze_start")ps=x.dt;
+      if(x.type==="pauze_einde"&&ps){pMin+=(x.dt-ps)/60000;ps=null;}
+    });
+    if(bMin>0){let tp=Math.round(pMin);if(bMin>360&&tp<30)tp=30;nMin=Math.max(0,Math.round(bMin)-tp);}
+    let gMin=fd?plan:0;
+    if(a&&a.type!=="onbetaald")gMin=a.uren!=null&&a.uren!==""?Math.round(Number(a.uren)*60):plan;
+    const isVandaag=k===totIso,nogBezig=isVandaag&&nMin===0&&l.length>0;
+    if(!(nogBezig&&!a&&!fd))totMin+=(nMin+gMin)-plan;
+    cur.setDate(cur.getDate()+1);
+  }
+  recupMinuten=totMin;
+}
 async function init(){const{data:{session}}=await db.auth.getSession();if(!session)return login();me=session.user;await load();render()}
 function login(){$("app").innerHTML=`<div class="card"><h2>Aanmelden</h2><input id="em" type="email" placeholder="E-mail"><input id="pw" type="password" placeholder="Wachtwoord"><button onclick="inlog()">Aanmelden</button><div id="lm"></div></div>`}
 async function inlog(){const{error}=await db.auth.signInWithPassword({email:$("em").value,password:$("pw").value});if(error)$("lm").innerHTML=`<div class="msg bad">${esc(error.message)}</div>`;else init()}
@@ -46,7 +92,7 @@ async function load(){  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const gi
    const [p, r, q, v] = await Promise.all([
    db.from("plaatsen").select("*").eq("actief", true).order("naam"),
    db.from("registraties").select("*").eq("user_id", me.id).gte("tijd", gisteren.toISOString()).order("tijd"),
-   db.from("profiles").select("id,naam,rol,manager_id,standaard_plaats_id,verlofsaldo,overurensaldo").eq("id", me.id).single(),
+   db.from("profiles").select("id,naam,rol,manager_id,standaard_plaats_id,rooster,verlofsaldo,overurensaldo,overuren_vanaf").eq("id", me.id).single(),
    db.from("verlofaanvragen").select("*").eq("user_id", me.id).order("aangemaakt_op",{ascending:false}).limit(15)
    ]);
  plaatsen = p.data || [];
@@ -69,6 +115,7 @@ async function load(){  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const gi
 
   regs = alles.slice(startIdx);
   sel = sel || (plaatsen.find(x => x.type === "werf") || {}).id;
+    await berekenRecupSaldo();
 }
 
 function state(){let day=null,done=0,w=null,p=null,werven=[],paus=[];
@@ -128,10 +175,11 @@ async function annuleerAanvraag(id){
 function render(){
   const nav=`<div class="tabs"><button class="${tab==="klok"?"":"sec"}" onclick="tab='klok';render()">⏱ Klokken</button><button class="${tab==="verlof"?"":"sec"}" onclick="tab='verlof';render()">📅 Verlof & Recup</button></div>`;
   if(tab==="verlof"){
-    const saldo=prof?.verlofsaldo!=null?Number(prof.verlofsaldo):0, recup=prof?.overurensaldo!=null?Number(prof.overurensaldo):0, vandaag=new Date().toISOString().slice(0,10);
+    const saldo=prof?.verlofsaldo!=null?Number(prof.verlofsaldo):0, vandaag=new Date().toISOString().slice(0,10);
+    const recupTxt=(recupMinuten<0?"-":"")+Math.floor(Math.abs(recupMinuten)/60)+"u "+String(Math.abs(recupMinuten)%60).padStart(2,"0")+"m";
     const fmtD=d=>d?d.split("-").reverse().join("/"):"";
     const stB=s=>s==="goedgekeurd"?'<span class="badge b-ok">Goedgekeurd</span>':s==="afgewezen"?'<span class="badge b-nee">Afgewezen</span>':'<span class="badge b-wacht">In behandeling</span>';
-    $("app").innerHTML=`${nav}<div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><div class="mu">Beschikbaar verlofsaldo</div><div class="big" style="font-size:28px">${saldo} uur</div></div><div style="border-left:1px solid #dfe3dd;padding-left:12px"><div class="mu">Beschikbaar recupsaldo</div><div class="big" style="font-size:28px">${recup} uur</div></div></div>
+    $("app").innerHTML=`${nav}<div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><div class="mu">Beschikbaar verlofsaldo</div><div class="big" style="font-size:28px">${saldo} uur</div></div><div style="border-left:1px solid #dfe3dd;padding-left:12px"><div class="mu">Beschikbaar recupsaldo</div><div class="big" style="font-size:28px">${recupTxt}</div></div></div>
     <div class="card"><b>Nieuwe aanvraag</b>
       <label class="mu">Soort</label><select id="v_type"><option value="verlof">Verlof (betaald)</option><option value="vervangfeestdag">Vervangfeestdag</option><option value="recup">Inhaalrust (recup)</option></select>
       <label class="mu">Vanaf</label><input id="v_start" type="date" value="${vandaag}" onchange="$('v_eind').value=this.value">
