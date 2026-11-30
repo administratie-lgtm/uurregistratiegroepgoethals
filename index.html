@@ -179,6 +179,7 @@ async function vraagVerlofAan(){
     attestPad=pad;
   }
   const{error}=await db.from("verlofaanvragen").insert({user_id:me.id,type,start_datum:start,eind_datum:eind,uren_per_dag:urenVal?parseFloat(urenVal):null,reden:reden||null,attest_pad:attestPad});
+  if(!error)db.functions.invoke("meld-aanvraag",{body:{type,start_datum:start,eind_datum:eind,uren_per_dag:urenVal?parseFloat(urenVal):null,reden:reden||null,attest_pad:attestPad}});
   vMsg=error?{c:"bad",t:error.message}:{c:"ok",t:type==="ziekte"?"Ziektemelding verstuurd!":"Aanvraag ingediend!"};
   await load();render();
 }
