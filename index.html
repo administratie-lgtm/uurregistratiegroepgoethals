@@ -205,11 +205,12 @@ function render(){
   const isMgr=prof&&(prof.rol==="manager"||prof.rol==="admin");
   const nav=`<div class="tabs"><button class="${tab==="klok"?"":"sec"}" onclick="tab='klok';render()">⏱ Klokken</button><button class="${tab==="verlof"?"":"sec"}" onclick="tab='verlof';render()">📅 Verlof &amp; Recup</button>${isMgr?`<button class="sec" onclick="location.href='manager.html'">👥 Team</button>`:""}</div>`;
   if(tab==="verlof"){
-    const saldo=prof?.verlofsaldo!=null?Number(prof.verlofsaldo):0, vandaag=new Date().toISOString().slice(0,10);
+    const verlofMin=Math.round((Number(prof?.verlofsaldo)||0)*60), vandaag=new Date().toISOString().slice(0,10);
+    const verlofTxt=(verlofMin<0?"-":"")+Math.floor(Math.abs(verlofMin)/60)+"u "+String(Math.abs(verlofMin)%60).padStart(2,"0")+"m";
     const recupTxt=(recupMinuten<0?"-":"")+Math.floor(Math.abs(recupMinuten)/60)+"u "+String(Math.abs(recupMinuten)%60).padStart(2,"0")+"m";
     const fmtD=d=>d?d.split("-").reverse().join("/"):"";
     const stB=s=>s==="goedgekeurd"?'<span class="badge b-ok">Goedgekeurd</span>':s==="afgewezen"?'<span class="badge b-nee">Afgewezen</span>':'<span class="badge b-wacht">In behandeling</span>';
-    $("app").innerHTML=`${nav}<div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><div class="mu">Beschikbaar verlofsaldo</div><div class="big" style="font-size:28px">${saldo} uur</div></div><div style="border-left:1px solid #dfe3dd;padding-left:12px"><div class="mu">Beschikbaar recupsaldo</div><div class="big" style="font-size:28px">${recupTxt}</div></div></div>
+    $("app").innerHTML=`${nav}<div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><div class="mu">Beschikbaar verlofsaldo</div><div class="big" style="font-size:28px">${verlofTxt}</div></div><div style="border-left:1px solid #dfe3dd;padding-left:12px"><div class="mu">Beschikbaar recupsaldo</div><div class="big" style="font-size:28px">${recupTxt}</div></div></div>
     <div class="card"><b>Nieuwe aanvraag</b>
       <label class="mu">Soort</label><select id="v_type" onchange="$('attest-vak').style.display=this.value==='ziekte'?'block':'none'"><option value="verlof">Verlof (betaald)</option><option value="vervangfeestdag">Vervangfeestdag</option><option value="recup">Inhaalrust (recup)</option><option value="ziekte">Ziektemelding</option></select>
       <label class="mu">Vanaf</label><input id="v_start" type="date" value="${vandaag}" onchange="$('v_eind').value=this.value">
