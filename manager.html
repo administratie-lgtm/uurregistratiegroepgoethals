@@ -30,6 +30,9 @@ button.no{background:#c62828;color:#fff;padding:7px 12px;font-size:13px}
 .dag-blok{padding:9px 0;border-top:1px solid #f0eaf0}
 .dag-blok:first-of-type{border-top:0}
 .pill-rij{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.ovl{margin-top:4px;padding:4px 8px;border-radius:7px;background:#fff8e1;color:#8d6e00;font-size:12px;display:inline-block}
+.mnd-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 10px;background:#faf6fa;padding:6px 10px;border-radius:10px;border:1px solid #eee4ee}
+.mnd-nav button{margin:0}
 </style></head><body>
 <div class="hd">
   <div class="hd-l"><img src="logo.png" alt="Groep Goethals" style="height:48px" onerror="this.style.display='none'"><b>Team &amp; Aanvragen</b></div>
@@ -43,7 +46,8 @@ const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),$=id=>document.getElem
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const TYPE_LBL={verlof:"Verlof",vervangfeestdag:"Vervangfeestdag",recup:"Recup",ziekte:"Ziekte"};
 
-let me=null,prof=null,team=new Array(),plaatsen=new Map(),regVandaag=new Array(),afwWeek=new Array(),aanvragen=new Array(),msg=null;
+let me=null,prof=null,team=[],plaatsen=new Map(),regVandaag=[],afwAlles=[],aanvragen=[],msg=null;
+let planJaar=new Date().getFullYear(),planMaand=new Date().getMonth();
 
 async function init(){
   const{data:{session}}=await db.auth.getSession();
@@ -59,41 +63,32 @@ async function inlog(){
   if(error)$("lm").innerHTML=`<div class="msg bad">${esc(error.message)}</div>`;else init();
 }
 async function ververs(){msg={c:"ok-m",t:"Gegevens vernieuwd."};await load();render();}
-
 const isoVan=dt=>`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
 
 async function load(){
   const{data:p}=await db.from("profiles").select("id,naam,rol").eq("id",me.id).single();
   prof=p;
   if(!prof||(prof.rol!=="manager"&&prof.rol!=="admin"))return;
-
   let q=db.from("profiles").select("id,naam,bedrijf,rooster,verlofsaldo").eq("badge_actief",true).order("naam");
   if(prof.rol==="manager")q=q.eq("manager_id",me.id);
-
   const nu=new Date();
   const startDag=new Date(nu.getFullYear(),nu.getMonth(),nu.getDate(),0,0,0).toISOString();
-  const vandaagIso=isoVan(nu);
-  const eind7=new Date(nu.getFullYear(),nu.getMonth(),nu.getDate()+7);
-  const eind7Iso=isoVan(eind7);
-
   const[tRes,plRes,rRes,aRes,afwRes]=await Promise.all([
-    q,
-    db.from("plaatsen").select("id,naam"),
+    q,db.from("plaatsen").select("id,naam"),
     db.from("registraties").select("user_id,tijd,type,plaats_id").gte("tijd",startDag).order("tijd",{ascending:true}),
     db.from("verlofaanvragen").select("*").eq("status","in_behandeling").order("aangemaakt_op",{ascending:true}),
-    db.from("afwezigheden").select("user_id,datum,type,uren").gte("datum",vandaagIso).lte("datum",eind7Iso)
+    db.from("afwezigheden").select("user_id,datum,type,uren").gte("datum",isoVan(nu)).order("datum",{ascending:true})
   ]);
-
-  team=tRes.data||new Array();
-  plaatsen=new Map((plRes.data||new Array()).map(x=>new Array(x.id,x.naam)));
-  const teamIds=new Set(team.map(m=>m.id));
-  regVandaag=(rRes.data||new Array()).filter(r=>teamIds.has(r.user_id));
-  aanvragen=(aRes.data||new Array()).filter(a=>teamIds.has(a.user_id));
-  afwWeek=(afwRes.data||new Array()).filter(x=>teamIds.has(x.user_id));
+  team=tRes.data||[];
+  plaatsen=new Map((plRes.data||[]).map(x=>[x.id,x.naam]));
+  const ids=new Set(team.map(m=>m.id));
+  regVandaag=(rRes.data||[]).filter(r=>ids.has(r.user_id));
+  aanvragen=(aRes.data||[]).filter(a=>ids.has(a.user_id));
+  afwAlles=(afwRes.data||[]).filter(x=>ids.has(x.user_id));
 }
 function statusVan(uid){
   const vandaagIso=isoVan(new Date());
-  const afw=afwWeek.find(x=>x.user_id===uid&&x.datum===vandaagIso);
+  const afw=afwAlles.find(x=>x.user_id===uid&&x.datum===vandaagIso);
   const lijst=regVandaag.filter(r=>r.user_id===uid);
   if(!lijst.length){
     if(afw){
@@ -162,80 +157,55 @@ async function verwerk(id,goedkeuren){
     if(error){msg={c:"bad",t:"Fout bij opslaan afwezigheid: "+error.message};return render();}
   }
   if(a.type==="verlof"&&p.verlofsaldo!=null){
-    const nieuw=Math.max(0,Number(p.verlofsaldo)-totUren);
-    await db.from("profiles").update({verlofsaldo:nieuw}).eq("id",a.user_id);
+    await db.from("profiles").update({verlofsaldo:Math.max(0,Number(p.verlofsaldo)-totUren)}).eq("id",a.user_id);
   }
   await db.from("verlofaanvragen").update({status:"goedgekeurd"}).eq("id",id);
   msg={c:"ok-m",t:"Aanvraag goedgekeurd en verwerkt."};await load();render();
 }
 
-function komende7DagenHtml(){
-  const nu=new Date();
-  const dagen=new Array();
-  for(let i=1;i<=7;i++){
-    const dt=new Date(nu.getFullYear(),nu.getMonth(),nu.getDate()+i);
-    const iso=isoVan(dt);
-    const items=afwWeek.filter(x=>x.datum===iso);
-    if(items.length){
-      const dagNaam=dt.toLocaleDateString("nl-BE",{weekday:"short",day:"2-digit",month:"2-digit"});
-      const pills=items.map(x=>{
-        const m=team.find(t=>t.id===x.user_id)||{naam:"Onbekend"};
-        const lbl=TYPE_LBL[x.type]||x.type;
-        const cls=x.type==="ziekte"?"st-zk":"st-afw";
-        return `<span class="st ${cls}">${esc(m.naam)} · ${esc(lbl)}${x.uren?" ("+x.uren+"u)":""}</span>`;
-      }).join("");
-      dagen.push(`<div class="dag-blok"><b>${esc(dagNaam)}</b><div class="pill-rij">${pills}</div></div>`);
-    }
-  }
-  return dagen.length?dagen.join(""):`<div class="mu">Geen geplande afwezigheden in de komende 7 dagen.</div>`;
+function wisselMaand(d){planMaand+=d;if(planMaand>11){planMaand=0;planJaar++;}if(planMaand<0){planMaand=11;planJaar--;}render();}
+
+function overlapCollegas(a){
+  const ids=new Set(afwAlles.filter(x=>x.user_id!==a.user_id&&x.datum>=a.start_datum&&x.datum<=a.eind_datum).map(x=>x.user_id));
+  const namen=Array.from(ids).map(id=>(team.find(t=>t.id===id)||{}).naam).filter(Boolean);
+  return namen.length?`<br><span class="ovl">⚠️ Ook al afwezig: ${esc(namen.join(", "))}</span>`:"";
+}
+
+function maandPlanningHtml(){
+  const prefix=`${planJaar}-${String(planMaand+1).padStart(2,"0")}`;
+  const mndLabel=new Date(planJaar,planMaand,1).toLocaleDateString("nl-BE",{month:"long",year:"numeric"});
+  const blokken=[];
+  afwAlles.filter(x=>x.datum.startsWith(prefix)).forEach(x=>{
+    const prev=blokken.at(-1),diff=prev?Math.round((new Date(x.datum+"T12:00:00")-new Date(prev.eind+"T12:00:00"))/86400000):99;
+    if(prev&&prev.user_id===x.user_id&&prev.type===x.type&&prev.uren===x.uren&&diff<=3){prev.eind=x.datum;prev.aantal++;}
+    else blokken.push({user_id:x.user_id,type:x.type,uren:x.uren,start:x.datum,eind:x.datum,aantal:1});
+  });
+  const fk=d=>d?d.slice(8,10)+"/"+d.slice(5,7):"";
+  const lijst=!blokken.length?`<div class="mu">Geen geplande afwezigheden in ${esc(mndLabel)}.</div>`:blokken.map(b=>{
+    const m=team.find(t=>t.id===b.user_id)||{naam:"Onbekend"};
+    const dat=b.start===b.eind?fk(b.start):`${fk(b.start)} t/m ${fk(b.eind)} (${b.aantal}d)`;
+    return `<div class="rij"><div><b>${esc(m.naam)}</b><div class="mu">${dat}${b.uren?" · "+b.uren+"u/dag":""}</div></div><div><span class="st ${b.type==="ziekte"?"st-zk":"st-afw"}">${esc(TYPE_LBL[b.type]||b.type)}</span></div></div>`;
+  }).join("");
+  return `<div class="mnd-nav"><button type="button" class="s" onclick="wisselMaand(-1)">‹ Vorige</button><b style="text-transform:capitalize">${esc(mndLabel)}</b><button type="button" class="s" onclick="wisselMaand(1)">Volgende ›</button></div>${lijst}`;
 }
 
 function render(){
   if(!prof||(prof.rol!=="manager"&&prof.rol!=="admin")){
-    $("app").innerHTML=`<div class="card">Enkel managers en beheerders hebben toegang tot deze pagina.<br><button onclick="db.auth.signOut().then(login)">Afmelden</button></div>`;
-    return;
+    $("app").innerHTML=`<div class="card">Enkel managers en beheerders hebben toegang.<br><button onclick="db.auth.signOut().then(login)">Afmelden</button></div>`;return;
   }
   const fmtD=d=>d?d.split("-").reverse().join("/"):"";
   $("app").innerHTML=`${msg?`<div class="msg ${msg.c}">${esc(msg.t)}</div>`:""}
-  <div class="card">
-    <h3 style="margin:0 0 8px">Openstaande meldingen &amp; aanvragen (${aanvragen.length})</h3>
-    ${!aanvragen.length?`<div class="mu">Geen openstaande verlofaanvragen of ziektemeldingen.</div>`:aanvragen.map(a=>{
-      const p=team.find(m=>m.id===a.user_id)||{naam:"Onbekend"};
-      const dagen=berekenDagen(p,a.start_datum,a.eind_datum,a.uren_per_dag);
-      const totU=dagen.reduce((s,d)=>s+d.uren,0);
-      return `<div class="rij">
-        <div>
-          <b>${esc(p.naam)}</b> · <span class="${a.type==="ziekte"?"tag-z":"tag-v"}">${esc(TYPE_LBL[a.type]||a.type)}</span><br>
-          <span class="mu">${fmtD(a.start_datum)} t/m ${fmtD(a.eind_datum)} (${totU} uur · ${dagen.length} werkdag(en))${a.reden?" · “"+esc(a.reden)+"”":""}</span>
-        </div>
-        <div>
-          ${a.attest_pad?`<button class="s" onclick="openAttest('${esc(a.attest_pad)}')">Doktersattest</button>`:""}
-          <button class="ok" onclick="verwerk('${a.id}',true)">Goedkeuren</button>
-          <button class="no" onclick="verwerk('${a.id}',false)">Afwijzen</button>
-        </div>
-      </div>`;
-    }).join("")}
-  </div>
-
-  <div class="card">
-    <h3 style="margin:0 0 4px">Afwezigheden komende 7 dagen</h3>
-    <div class="mu" style="margin-bottom:6px">Goedgekeurd verlof, recup en ziekte in de volgende week</div>
-    ${komende7DagenHtml()}
-  </div>
-
-  <div class="card">
-    <h3 style="margin:0 0 4px">Mijn team vandaag (${team.length})</h3>
-    <div class="mu" style="margin-bottom:8px">Live overzicht van wie momenteel is ingeklokt of afwezig is</div>
-    ${!team.length?`<div class="mu">Er zijn nog geen medewerkers aan jou gekoppeld.</div>`:team.map(m=>{
-      const st=statusVan(m.id);
-      return `<div class="rij">
-        <div><b>${esc(m.naam)}</b>${m.bedrijf?` <span class="mu">(${esc(m.bedrijf)})</span>`:""}${st.detail?`<div class="mu">${esc(st.detail)}</div>`:""}</div>
-        <div><span class="st ${st.cls}">${esc(st.txt)}</span></div>
-      </div>`;
-    }).join("")}
-  </div>
-
+  <div class="card"><h3 style="margin:0 0 8px">Openstaande meldingen &amp; aanvragen (${aanvragen.length})</h3>
+  ${!aanvragen.length?`<div class="mu">Geen openstaande meldingen.</div>`:aanvragen.map(a=>{
+    const p=team.find(m=>m.id===a.user_id)||{naam:"Onbekend"},dagen=berekenDagen(p,a.start_datum,a.eind_datum,a.uren_per_dag),totU=dagen.reduce((s,d)=>s+d.uren,0);
+    return `<div class="rij"><div><b>${esc(p.naam)}</b> · <span class="${a.type==="ziekte"?"tag-z":"tag-v"}">${esc(TYPE_LBL[a.type]||a.type)}</span><br><span class="mu">${fmtD(a.start_datum)} t/m ${fmtD(a.eind_datum)} (${totU}u · ${dagen.length}d)${a.reden?" · “"+esc(a.reden)+"”":""}</span>${overlapCollegas(a)}</div>
+    <div>${a.attest_pad?`<button class="s" onclick="openAttest('${esc(a.attest_pad)}')">Doktersattest</button>`:""}<button class="ok" onclick="verwerk('${a.id}',true)">Goedkeuren</button><button class="no" onclick="verwerk('${a.id}',false)">Afwijzen</button></div></div>`;
+  }).join("")}</div>
+  <div class="card"><h3 style="margin:0 0 2px">Verlof- &amp; afwezigheidsplanning</h3><div class="mu">Overzicht per maand van goedgekeurd verlof, recup en ziekte</div>${maandPlanningHtml()}</div>
+  <div class="card"><h3 style="margin:0 0 4px">Mijn team vandaag (${team.length})</h3><div class="mu" style="margin-bottom:8px">Live overzicht van wie momenteel is ingeklokt of afwezig is</div>
+  ${!team.length?`<div class="mu">Geen medewerkers gekoppeld.</div>`:team.map(m=>{const st=statusVan(m.id);return `<div class="rij"><div><b>${esc(m.naam)}</b>${m.bedrijf?` <span class="mu">(${esc(m.bedrijf)})</span>`:""}${st.detail?`<div class="mu">${esc(st.detail)}</div>`:""}</div><div><span class="st ${st.cls}">${esc(st.txt)}</span></div></div>`;}).join("")}</div>
   <button class="s" onclick="db.auth.signOut().then(login)">Afmelden</button>`;
 }
 init();
 </script></body></html>
+
