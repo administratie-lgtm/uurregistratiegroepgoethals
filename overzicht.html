@@ -408,6 +408,7 @@ function klokDetails(lijst) {
         if (brutoMin > 360 && toegepastePauze < 30) { toegepastePauze = 30; autoMelding = " (auto)"; }
         nettoMin = Math.max(0, Math.round(brutoMin) - toegepastePauze);
         totaalNettoMin += nettoMin; totaalPauzeMin += toegepastePauze; gewerkteDagen++;
+        if (afw && afw.type === "opleiding" && nettoMin === 0) gewerkteDagen++;
         pauzeTekst = pauzeOpmaak(toegepastePauze, autoMelding, det.pauzeL, "<br>");
         nettoTekst = det.duurL.length > 1 ? det.duurL.join("<br>") + `<br><b>Totaal ${formatMinuten(nettoMin)}</b>` : `<b>${formatMinuten(nettoMin)}</b>`;
       }
