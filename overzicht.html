@@ -408,13 +408,13 @@ function klokDetails(lijst) {
         if (brutoMin > 360 && toegepastePauze < 30) { toegepastePauze = 30; autoMelding = " (auto)"; }
         nettoMin = Math.max(0, Math.round(brutoMin) - toegepastePauze);
         totaalNettoMin += nettoMin; totaalPauzeMin += toegepastePauze; gewerkteDagen++;
-        if (afw && afw.type === "opleiding" && nettoMin === 0) gewerkteDagen++;
         pauzeTekst = pauzeOpmaak(toegepastePauze, autoMelding, det.pauzeL, "<br>");
         nettoTekst = det.duurL.length > 1 ? det.duurL.join("<br>") + `<br><b>Totaal ${formatMinuten(nettoMin)}</b>` : `<b>${formatMinuten(nettoMin)}</b>`;
       }
     }
     let gedektMin = feestNaam ? planMin : 0;
     if (afw && afw.type !== "onbetaald") gedektMin = afw.uren != null && afw.uren !== "" ? Math.round(Number(afw.uren) * 60) : planMin;
+    if (afw && String(afw.type || "").trim().toLowerCase() === "opleiding" && nettoMin === 0) gewerkteDagen++;
     const isVandaag = datumObj.getFullYear() === vandaag.getFullYear() && datumObj.getMonth() === vandaag.getMonth() && datumObj.getDate() === vandaag.getDate();
     const nogBezig = isVandaag && nettoMin === 0 && lijst && lijst.length > 0;
     const dagSaldoMin = (nettoMin + gedektMin) - planMin;
