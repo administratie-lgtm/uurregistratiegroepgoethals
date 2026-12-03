@@ -68,7 +68,7 @@ const opt=(arr,sel,leeg)=>(leeg?`<option value="">${leeg}</option>`:"")+arr.map(
 async function init(){const{data:{session}}=await db.auth.getSession();if(!session)return login();me=session.user;await load();render()}
 function login(){$("app").innerHTML=`<div class="card"><h3>Aanmelden als admin</h3><label>E-mail</label><input id="em" type="email"><label>Wachtwoord</label><input id="pw" type="password"><button onclick="inlog()">Aanmelden</button><div id="lm"></div></div>`}
 async function inlog(){const{error}=await db.auth.signInWithPassword({email:$("em").value,password:$("pw").value});if(error)$("lm").innerHTML=`<div class="msg bad">${esc(error.message)}</div>`;else init()}
-async function load(){const[a,b,c]=await Promise.all([db.from("profiles").select("id,naam,email,rol,manager_id,standaard_plaats_id,badge_actief,bedrijf,rooster,verlofsaldo,overurensaldo").order("naam"),db.from("plaatsen").select("id,naam,type").in("type",["start","stal"]).order("naam"),db.from("kiosken").select("*").eq("actief",true).order("created_at",{ascending:false})]);mensen=a.data||[];plaatsen=b.data||[];kiosken=c.data||[]}
+async function load(){const[a,b,c]=await Promise.all([db.from("profiles").select("id,naam,email,rol,manager_id,standaard_plaats_id,badge_actief,bedrijf,rooster,verlofsaldo,overurensaldo").order("naam"),db.from("plaatsen").select("*").order("naam"),db.from("kiosken").select("*").eq("actief",true).order("created_at",{ascending:false})]);mensen=a.data||[];plaatsen=b.data||[];kiosken=c.data||[]}
 async function fn(body){const{data,error}=await db.functions.invoke("beheer-medewerkers",{body});
  if(error){let t=error.message;try{t=(await error.context.json()).fout||t}catch{}return{fout:t}}return data}
 async function klaar(r,ok){msg=r&&r.fout?{c:"bad",t:r.fout}:{c:"ok",t:ok};await load();render()}
@@ -101,7 +101,7 @@ const minNaarKlok=m=>{const s=m<0?"-":"",a=Math.abs(Math.round(m));return `${s}$
 const klokNaarUren=v=>{const t=String(v||"").trim().replace(",",".");if(!t)return 0;if(t.includes(":")){const[u,m]=t.split(":");const neg=u.startsWith("-");const tot=Math.abs(Number(u)||0)*60+(Number(m)||0);return Number(((neg?-tot:tot)/60).toFixed(6));}return Number(t)||0;};
 function render(){const mij=mensen.find(m=>m.id===me.id);
  if(!mij||mij.rol!=="admin"){$("app").innerHTML=`<div class="card">Enkel beheerders hebben toegang tot deze pagina.<br><button onclick="db.auth.signOut().then(login)">Afmelden</button></div>`;return}
- const P=plaatsen.map(p=>[p.id,p.naam]),M=mensen.filter(m=>m.rol!=="medewerker").map(m=>[m.id,m.naam]);
+ const P=plaatsen.filter(p=>p.type!=="werf"&&p.actief!==false).map(p=>[p.id,p.naam]),M=mensen.filter(m=>m.rol!=="medewerker").map(m=>[m.id,m.naam]);
  $("app").innerHTML=`${msg?`<div class="msg ${msg.c}">${esc(msg.t)}</div>`:""}
  <div class="card"><h3 style="margin-top:0">Nieuwe medewerker</h3><div class="g">
  <div><label>Naam</label><input id="n_naam"></div>
@@ -142,6 +142,36 @@ function render(){const mij=mensen.find(m=>m.id===me.id);
       </div>`;
     }).join("") || '<div style="color:#666;font-size:13px">Nog geen tablets aangemaakt.</div>'}
   </div>
+</div>
+<div class="card"><h3 style="margin-top:0">Werven &amp; locaties beheren (${plaatsen.length})</h3>
+  <div class="r-box" style="margin-bottom:12px">
+    <div style="font-weight:600;margin-bottom:8px;font-size:14px">Nieuwe werf of locatie toevoegen</div>
+    <div class="g">
+      <div><label>Naam werf / locatie *</label><input id="p_naam" placeholder="bv. Werf Brugge - Kaaistraat"></div>
+      <div><label>Type</label><select id="p_type"><option value="werf">Werf / Stal</option><option value="start">Startlocatie (Kantoor / Thuis)</option></select></div>
+      <div style="grid-column:span 2"><label>Adres (straat + nummer, gemeente)</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="p_adres" style="flex:1;min-width:220px" placeholder="bv. Kaaistraat 12, 8000 Brugge"><button type="button" class="s" onclick="zoekGpsNieuw()">Zoek GPS op adres</button></div></div>
+      <div><label>Breedtegraad (lat) *</label><input id="p_lat" type="number" step="any" placeholder="bv. 51.2093" oninput="updateKaartLink()"></div>
+      <div><label>Lengtegraad (lng) *</label><input id="p_lng" type="number" step="any" placeholder="bv. 3.2247" oninput="updateKaartLink()"></div>
+      <div><label>Straal (meter)</label><input id="p_straal" type="number" min="20" max="5000" value="100"></div>
+      <div style="display:flex;align-items:flex-end;gap:8px"><button type="button" onclick="voegPlaatsToe()">Toevoegen</button><span id="p_kaart_link" class="mu"></span></div>
+    </div>
+  </div>
+  ${plaatsen.map(pl=>`<div class="r-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+      <div><b>${esc(pl.naam)}</b> <span class="tag ${pl.actief===false?"u":""}">${pl.type==="werf"?"Werf":"Startlocatie"} · ${pl.actief===false?"Uitgeschakeld":"Actief"}</span></div>
+      <div>
+        <a class="mu" style="margin-right:8px" target="_blank" href="https://www${String.fromCharCode(46)}google${String.fromCharCode(46)}com/maps?q=${pl.lat},${pl.lng}">📍 Kaart</a>
+        <button type="button" class="s" onclick="togglePlaatsActief('${pl.id}',${pl.actief===false})">${pl.actief===false?"Activeren":"Uitschakelen"}</button>
+      </div>
+    </div>
+    <div class="g">
+      <div><label>Naam</label><input value="${esc(pl.naam)}" onchange="updPlaats('${pl.id}','naam',this.value.trim())"></div>
+      <div><label>Adres</label><input value="${esc(pl.adres||"")}" onchange="updPlaats('${pl.id}','adres',this.value.trim())"></div>
+      <div><label>Breedtegraad (lat)</label><input type="number" step="any" value="${pl.lat??""}" onchange="updPlaats('${pl.id}','lat',parseFloat(this.value))"></div>
+      <div><label>Lengtegraad (lng)</label><input type="number" step="any" value="${pl.lng??""}" onchange="updPlaats('${pl.id}','lng',parseFloat(this.value))"></div>
+      <div><label>Straal (m)</label><input type="number" min="20" max="5000" value="${pl.straal_m??100}" onchange="updPlaats('${pl.id}','straal_m',parseInt(this.value)||100)"></div>
+    </div>
+  </div>`).join("")}
 </div>
  ${mensen.map(m=>{const gl=geenLogin(m.email),zelf=m.id===me.id;return `<div class="card"><b>${esc(m.naam)}</b> ${gl?'<span class="tag u">enkel tablet</span>':`<span class="tag">${esc(m.email)}</span>`}${m.badge_actief?"":' <span class="tag u">uitgeschakeld</span>'}
  <div class="g" style="margin-top:8px"><div><label>Rol</label><select ${zelf?"disabled":""} onchange="upd('${m.id}','rol',this.value)">${opt([["medewerker","Medewerker"],["manager","Manager"],["admin","Admin"]],m.rol)}</select></div>
@@ -234,6 +264,47 @@ function toonKioskQr(id, url) {
   q.make();
   vak.innerHTML = q.createSvgTag(4, 2) + '<div style="font-size:12px;color:#666;margin-top:6px">Scan deze QR-code met de camera van de tablet</div>';
   vak.style.display = "block";
+}
+function updateKaartLink(){
+  const lat=$("p_lat").value.trim(),lng=$("p_lng").value.trim(),el=$("p_kaart_link");
+  if(!el)return;
+  el.innerHTML=(lat&&lng)?`<a target="_blank" href="https://www${String.fromCharCode(46)}google${String.fromCharCode(46)}com/maps?q=${encodeURIComponent(lat+","+lng)}">📍 Controleer op kaart</a>`:"";
+}
+async function zoekGpsNieuw(){
+  const adres=$("p_adres").value.trim();
+  if(!adres)return alert("Vul eerst een adres in om de GPS-coördinaten op te zoeken.");
+  const el=$("p_kaart_link");
+  if(el)el.textContent="Zoeken...";
+  try{
+    const url=`https://nominatim${String.fromCharCode(46)}openstreetmap${String.fromCharCode(46)}org/search?format=json&limit=1&countrycodes=be,nl&q=${encodeURIComponent(adres)}`;
+    const res=await fetch(url);
+    const data=await res.json();
+    if(!data||!data.length){if(el)el.textContent="";return alert("Geen locatie gevonden voor dit adres. Controleer de schrijfwijze of vul lat/lng handmatig in.");}
+    $("p_lat").value=Number(data[0].lat).toFixed(6);
+    $("p_lng").value=Number(data[0].lon).toFixed(6);
+    updateKaartLink();
+  }catch(e){
+    if(el)el.textContent="";
+    alert("Fout bij opzoeken adres: "+e.message);
+  }
+}
+async function voegPlaatsToe(){
+  const naam=$("p_naam").value.trim(),type=$("p_type").value,adres=$("p_adres").value.trim();
+  const lat=parseFloat($("p_lat").value),lng=parseFloat($("p_lng").value),straal_m=parseInt($("p_straal").value)||100;
+  if(!naam)return alert("Vul een naam in voor de werf of locatie.");
+  if(isNaN(lat)||isNaN(lng))return alert("Vul geldige GPS-coördinaten (lat en lng) in of klik op 'Zoek GPS op adres'.");
+  const{error}=await db.from("plaatsen").insert({naam,type,adres:adres||null,lat,lng,straal_m,actief:true});
+  if(error)return alert("Kon locatie niet opslaan: "+error.message);
+  msg={c:"ok",t:`Locatie "${naam}" toegevoegd (${straal_m}m).`};
+  await load();render();
+}
+async function updPlaats(id,veld,val){
+  const{error}=await db.from("plaatsen").update({[veld]:val}).eq("id",id);
+  await klaar({fout:error?error.message:null},"Locatie bijgewerkt");
+}
+async function togglePlaatsActief(id,actief){
+  const{error}=await db.from("plaatsen").update({actief}).eq("id",id);
+  await klaar({fout:error?error.message:null},actief?"Locatie geactiveerd":"Locatie uitgeschakeld");
 }
 init();
 </script></body></html>
