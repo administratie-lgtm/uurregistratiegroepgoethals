@@ -70,7 +70,7 @@ async function load(){
   prof=p;
   if(!prof||(prof.rol!=="manager"&&prof.rol!=="admin"))return;
   let q=db.from("profiles").select("id,naam,bedrijf,rooster,verlofsaldo").eq("badge_actief",true).order("naam");
-  if(prof.rol==="manager")q=q.eq("manager_id",me.id);
+  if(prof.rol==="manager")q=q.or(`manager_id.eq.${me.id},manager_ids.cs.{${me.id}}`);
   const nu=new Date();
   const startDag=new Date(nu.getFullYear(),nu.getMonth(),nu.getDate(),0,0,0).toISOString();
   const[tRes,plRes,rRes,aRes,afwRes]=await Promise.all([
