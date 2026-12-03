@@ -174,12 +174,14 @@ function overlapCollegas(a){
 function maandPlanningHtml(){
   const prefix=`${planJaar}-${String(planMaand+1).padStart(2,"0")}`;
   const mndLabel=new Date(planJaar,planMaand,1).toLocaleDateString("nl-BE",{month:"long",year:"numeric"});
-  const blokken=[];
-  afwAlles.filter(x=>x.datum.startsWith(prefix)).forEach(x=>{
+    const blokken=[];
+  const perPersoon=afwAlles.filter(x=>x.datum.startsWith(prefix)).slice().sort((a,b)=>a.user_id.localeCompare(b.user_id)||a.datum.localeCompare(b.datum));
+  perPersoon.forEach(x=>{
     const prev=blokken.at(-1),diff=prev?Math.round((new Date(x.datum+"T12:00:00")-new Date(prev.eind+"T12:00:00"))/86400000):99;
     if(prev&&prev.user_id===x.user_id&&prev.type===x.type&&prev.uren===x.uren&&diff<=3){prev.eind=x.datum;prev.aantal++;}
     else blokken.push({user_id:x.user_id,type:x.type,uren:x.uren,start:x.datum,eind:x.datum,aantal:1});
   });
+  blokken.sort((a,b)=>a.start.localeCompare(b.start)||a.eind.localeCompare(b.eind));
   const fk=d=>d?d.slice(8,10)+"/"+d.slice(5,7):"";
   const lijst=!blokken.length?`<div class="mu">Geen geplande afwezigheden in ${esc(mndLabel)}.</div>`:blokken.map(b=>{
     const m=team.find(t=>t.id===b.user_id)||{naam:"Onbekend"};
