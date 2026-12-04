@@ -97,7 +97,7 @@ async function load(){  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const gi
    const [p, r, q, v] = await Promise.all([
    db.from("plaatsen").select("*").eq("actief", true).order("naam"),
    db.from("registraties").select("*").eq("user_id", me.id).gte("tijd", gisteren.toISOString()).order("tijd"),
-   db.from("profiles").select("id,naam,rol,manager_id,standaard_plaats_id,rooster,verlofsaldo,overurensaldo,overuren_vanaf,mag_thuiswerken").eq("id", me.id).single(),
+   db.from("profiles").select("id,naam,rol,manager_id,standaard_plaats_id,rooster,verlofsaldo,overurensaldo,overuren_vanaf,mag_thuiswerken,mag_werven").eq("id", me.id).single(),
    db.from("verlofaanvragen").select("*").eq("user_id", me.id).order("aangemaakt_op",{ascending:false}).limit(15)
    ]);
  plaatsen = p.data || [];
@@ -244,7 +244,7 @@ function render(){
         b=btn("Vertrek van werf – uitklokken",`klok('werf_af','${st.w.id}')`,"out");
         if(andere.length) b+=`<div style="margin-top:12px;padding-top:10px;border-top:1px dashed #dfe3dd"><label class="mu">Direct wisselen naar andere werf:</label><select onchange="wisselSel=this.value">${andere.map(w=>`<option value="${w.id}" ${w.id===wisselSel?"selected":""}>${esc(w.naam)}</option>`).join("")}</select>${btn("Wissel naar deze werf",`wisselWerf('${st.w.id}',wisselSel)`,"sec")}</div>`;
       } else {
-        b=((start?.type==="stal"||thuisBezig)?"":`<label class="mu">Naar welke werf?</label><select onchange="sel=this.value">${werven.map(w=>`<option value="${w.id}" ${w.id===sel?"selected":""}>${esc(w.naam)}</option>`).join("")}</select>`+btn("Aankomst op werf – inklokken","klok('werf_aan',sel)"))+btn("Dag beëindigen","klok('dag_einde','auto')","out");
+        b=((start?.type==="stal"||thuisBezig||!prof?.mag_werven)?"":`<label class="mu">Naar welke werf?</label><select onchange="sel=this.value">${werven.map(w=>`<option value="${w.id}" ${w.id===sel?"selected":""}>${esc(w.naam)}</option>`).join("")}</select>`+btn("Aankomst op werf – inklokken","klok('werf_aan',sel)"))+btn("Dag beëindigen","klok('dag_einde','auto')","out");
       }
       b+=btn("Pauze starten","klok('pauze_start')","sec");
     }
