@@ -260,7 +260,8 @@ function render(){
     }
   }
   else b=btn("Opnieuw starten (nieuwe dienst)","klok('dag_start','auto')")+thuisKnop;
-  const s=!st.day?"Dag nog niet gestart":ended?"Werkdag afgesloten":st.p?"Pauze bezig":st.w?(opStal?"Op stal: ":"Op werf: ")+esc(pn(st.w.id)):thuisBezig?"Thuiswerk":(st.day?.plaats_id?esc(pn(st.day.plaats_id)):"Aan het werk");
+  const startReg=regs.find(r=>r.type==="dag_start");
+  const s=!st.day?"Dag nog niet gestart":ended?"Werkdag afgesloten":st.p?"Pauze bezig":st.w?(opStal?"Op stal: ":"Op werf: ")+esc(pn(st.w.id)):thuisBezig?"Thuiswerk":(startReg?.plaats_id?esc(pn(startReg.plaats_id)):"Aan het werk");
   $("app").innerHTML=`${nav}<div class="card"><div class="mu">${s}</div><div class="big">${dur(c.net)}</div><div class="mu">netto vandaag · op werven ${dur(c.wk)} · rijtijd/overig ${dur(c.rij)}</div>${b}
   ${msg?`<div class="msg ${msg.c}">${esc(msg.t)}</div>`:""}${c.bump?`<div class="msg warn">Pauze aangevuld tot 30 min (minimum bij meer dan 6 uur werk).</div>`:""}</div>
   <div class="card"><b>Vandaag</b>${regs.map(r=>`<div class="row"><b>${T[r.type]}</b> <span class="mu">${hm(r.tijd)}</span><div class="mu">${r.plaats_id?esc(pn(r.plaats_id))+"<br>":""}📍 ${esc(r.adres||r.lat+", "+r.lng)}</div></div>`).join("")||'<div class="mu">Nog geen registraties.</div>'}</div>
