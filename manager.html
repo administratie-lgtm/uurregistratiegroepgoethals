@@ -46,7 +46,7 @@ const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),$=id=>document.getElem
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const TYPE_LBL={verlof:"Verlof",vervangfeestdag:"Vervangfeestdag",recup:"Recup",ziekte:"Ziekte"};
 
-let me=null,prof=null,team=[],plaatsen=new Map(),regVandaag=[],afwAlles=[],aanvragen=[],msg=null;
+let me=null,prof=null,alleMensen=[],mijnTeamIds=new Set(),plaatsen=new Map(),regVandaag=[],afwAlles=[],aanvragen=[],msg=null;
 let planJaar=new Date().getFullYear(),planMaand=new Date().getMonth();
 
 async function init(){
@@ -69,22 +69,28 @@ async function load(){
   const{data:p}=await db.from("profiles").select("id,naam,rol").eq("id",me.id).single();
   prof=p;
   if(!prof||(prof.rol!=="manager"&&prof.rol!=="admin"))return;
-  let q=db.from("profiles").select("id,naam,bedrijf,rooster,verlofsaldo").eq("badge_actief",true).order("naam");
-  if(prof.rol==="manager")q=q.or(`manager_id.eq.${me.id},manager_ids.cs.{${me.id}}`);
   const nu=new Date();
   const startDag=new Date(nu.getFullYear(),nu.getMonth(),nu.getDate(),0,0,0).toISOString();
   const[tRes,plRes,rRes,aRes,afwRes]=await Promise.all([
-    q,db.from("plaatsen").select("id,naam"),
+    db.from("profiles").select("id,naam,bedrijf,rooster,verlofsaldo,manager_id,manager_ids").eq("badge_actief",true).order("naam"),
+    db.from("plaatsen").select("id,naam"),
     db.from("registraties").select("user_id,tijd,type,plaats_id").gte("tijd",startDag).order("tijd",{ascending:true}),
     db.from("verlofaanvragen").select("*").eq("status","in_behandeling").order("aangemaakt_op",{ascending:true}),
     db.from("afwezigheden").select("user_id,datum,type,uren").gte("datum",isoVan(nu)).order("datum",{ascending:true})
   ]);
-  team=tRes.data||[];
+  alleMensen=tRes.data||[];
   plaatsen=new Map((plRes.data||[]).map(x=>[x.id,x.naam]));
-  const ids=new Set(team.map(m=>m.id));
-  regVandaag=(rRes.data||[]).filter(r=>ids.has(r.user_id));
-  aanvragen=(aRes.data||[]).filter(a=>ids.has(a.user_id));
-  afwAlles=(afwRes.data||[]).filter(x=>ids.has(x.user_id));
+  if(prof.rol==="admin"){
+    mijnTeamIds=new Set(alleMensen.map(m=>m.id));
+  } else {
+    mijnTeamIds=new Set(alleMensen.filter(m=>{
+      const mgrs=Array.isArray(m.manager_ids)&&m.manager_ids.length?m.manager_ids:(m.manager_id?[m.manager_id]:[]);
+      return mgrs.includes(me.id);
+    }).map(m=>m.id));
+  }
+  regVandaag=(rRes.data||[]).filter(r=>mijnTeamIds.has(r.user_id));
+  aanvragen=(aRes.data||[]).filter(a=>mijnTeamIds.has(a.user_id));
+  afwAlles=afwRes.data||[];
 }
 function statusVan(uid){
   const vandaagIso=isoVan(new Date());
@@ -148,7 +154,7 @@ async function verwerk(id,goedkeuren){
     await db.from("verlofaanvragen").update({status:"afgewezen"}).eq("id",id);
     msg={c:"ok-m",t:"Aanvraag afgewezen."};await load();return render();
   }
-  const p=team.find(m=>m.id===a.user_id)||{};
+  const p=alleMensen.find(m=>m.id===a.user_id)||{};
   const dagen=berekenDagen(p,a.start_datum,a.eind_datum,a.uren_per_dag);
   const totUren=dagen.reduce((s,d)=>s+d.uren,0);
   if(dagen.length){
@@ -167,7 +173,7 @@ function wisselMaand(d){planMaand+=d;if(planMaand>11){planMaand=0;planJaar++;}if
 
 function overlapCollegas(a){
   const ids=new Set(afwAlles.filter(x=>x.user_id!==a.user_id&&x.datum>=a.start_datum&&x.datum<=a.eind_datum).map(x=>x.user_id));
-  const namen=Array.from(ids).map(id=>(team.find(t=>t.id===id)||{}).naam).filter(Boolean);
+  const namen=Array.from(ids).map(id=>(alleMensen.find(t=>t.id===id)||{}).naam).filter(Boolean);
   return namen.length?`<br><span class="ovl">⚠️ Ook al afwezig: ${esc(namen.join(", "))}</span>`:"";
 }
 
@@ -184,9 +190,9 @@ function maandPlanningHtml(){
   blokken.sort((a,b)=>a.start.localeCompare(b.start)||a.eind.localeCompare(b.eind));
   const fk=d=>d?d.slice(8,10)+"/"+d.slice(5,7):"";
   const lijst=!blokken.length?`<div class="mu">Geen geplande afwezigheden in ${esc(mndLabel)}.</div>`:blokken.map(b=>{
-    const m=team.find(t=>t.id===b.user_id)||{naam:"Onbekend"};
-    const dat=b.start===b.eind?fk(b.start):`${fk(b.start)} t/m ${fk(b.eind)} (${b.aantal}d)`;
-    return `<div class="rij"><div><b>${esc(m.naam)}</b><div class="mu">${dat}${b.uren?" · "+b.uren+"u/dag":""}</div></div><div><span class="st ${b.type==="ziekte"?"st-zk":"st-afw"}">${esc(TYPE_LBL[b.type]||b.type)}</span></div></div>`;
+  const m=alleMensen.find(t=>t.id===b.user_id)||{naam:"Onbekend"};
+  const dat=b.start===b.eind?fk(b.start):`${fk(b.start)} t/m ${fk(b.eind)} (${b.aantal}d)`;
+  return `<div class="rij"><div><b>${esc(m.naam)}</b><div class="mu">${dat}${b.uren?" · "+b.uren+"u/dag":""}</div></div><div><span class="st ${b.type==="ziekte"?"st-zk":"st-afw"}">${esc(TYPE_LBL[b.type]||b.type)}</span></div></div>`;
   }).join("");
   return `<div class="mnd-nav"><button type="button" class="s" onclick="wisselMaand(-1)">‹ Vorige</button><b style="text-transform:capitalize">${esc(mndLabel)}</b><button type="button" class="s" onclick="wisselMaand(1)">Volgende ›</button></div>${lijst}`;
 }
@@ -196,16 +202,17 @@ function render(){
     $("app").innerHTML=`<div class="card">Enkel managers en beheerders hebben toegang.<br><button onclick="db.auth.signOut().then(login)">Afmelden</button></div>`;return;
   }
   const fmtD=d=>d?d.split("-").reverse().join("/"):"";
+  const mijnTeam=alleMensen.filter(m=>mijnTeamIds.has(m.id));
   $("app").innerHTML=`${msg?`<div class="msg ${msg.c}">${esc(msg.t)}</div>`:""}
   <div class="card"><h3 style="margin:0 0 8px">Openstaande meldingen &amp; aanvragen (${aanvragen.length})</h3>
   ${!aanvragen.length?`<div class="mu">Geen openstaande meldingen.</div>`:aanvragen.map(a=>{
-    const p=team.find(m=>m.id===a.user_id)||{naam:"Onbekend"},dagen=berekenDagen(p,a.start_datum,a.eind_datum,a.uren_per_dag),totU=dagen.reduce((s,d)=>s+d.uren,0);
+    const p=alleMensen.find(m=>m.id===a.user_id)||{naam:"Onbekend"},dagen=berekenDagen(p,a.start_datum,a.eind_datum,a.uren_per_dag),totU=dagen.reduce((s,d)=>s+d.uren,0);
     return `<div class="rij"><div><b>${esc(p.naam)}</b> · <span class="${a.type==="ziekte"?"tag-z":"tag-v"}">${esc(TYPE_LBL[a.type]||a.type)}</span><br><span class="mu">${fmtD(a.start_datum)} t/m ${fmtD(a.eind_datum)} (${totU}u · ${dagen.length}d)${a.reden?" · “"+esc(a.reden)+"”":""}</span>${overlapCollegas(a)}</div>
     <div>${a.attest_pad?`<button class="s" onclick="openAttest('${esc(a.attest_pad)}')">Doktersattest</button>`:""}<button class="ok" onclick="verwerk('${a.id}',true)">Goedkeuren</button><button class="no" onclick="verwerk('${a.id}',false)">Afwijzen</button></div></div>`;
   }).join("")}</div>
   <div class="card"><h3 style="margin:0 0 2px">Verlof- &amp; afwezigheidsplanning</h3><div class="mu">Overzicht per maand van goedgekeurd verlof, recup en ziekte</div>${maandPlanningHtml()}</div>
-  <div class="card"><h3 style="margin:0 0 4px">Mijn team vandaag (${team.length})</h3><div class="mu" style="margin-bottom:8px">Live overzicht van wie momenteel is ingeklokt of afwezig is</div>
-  ${!team.length?`<div class="mu">Geen medewerkers gekoppeld.</div>`:team.map(m=>{const st=statusVan(m.id);return `<div class="rij"><div><b>${esc(m.naam)}</b>${m.bedrijf?` <span class="mu">(${esc(m.bedrijf)})</span>`:""}${st.detail?`<div class="mu">${esc(st.detail)}</div>`:""}</div><div><span class="st ${st.cls}">${esc(st.txt)}</span></div></div>`;}).join("")}</div>
+   <div class="card"><h3 style="margin:0 0 4px">Mijn team vandaag (${mijnTeam.length})</h3><div class="mu" style="margin-bottom:8px">Live overzicht van wie momenteel is ingeklokt of afwezig is</div>
+  ${!mijnTeam.length?`<div class="mu">Geen medewerkers gekoppeld.</div>`:mijnTeam.map(m=>{const st=statusVan(m.id);return `<div class="rij"><div><b>${esc(m.naam)}</b>${m.bedrijf?` <span class="mu">(${esc(m.bedrijf)})</span>`:""}${st.detail?`<div class="mu">${esc(st.detail)}</div>`:""}</div><div><span class="st ${st.cls}">${esc(st.txt)}</span></div></div>`;}).join("")}</div>
   <button class="s" onclick="db.auth.signOut().then(login)">Afmelden</button>`;
 }
 init();
