@@ -106,7 +106,7 @@ tr.feestdag td { border-color: #ffcdd2; }
       <div class="stat s-oranje"><b id="tot-verlof">00:00</b>Verlofsaldo</div>
     </div>
       <div style="margin:-8px 0 14px;display:flex;gap:10px;align-items:center" class="no-print">
-    <button style="background:#6a1b9a;font-size:12px;padding:5px 10px" onclick="resetOverurenNaarNul()">Overuren uitbetaald → teller op 0 zetten vanaf volgende maand</button>
+    <button style="background:#6a1b9a;font-size:12px;padding:5px 10px" onclick="resetOverurenNaarNul()">Vorige maand uitbetaald → teller op 0 zetten vanaf de 1e van deze maand</button>
     <span id="overuren-info" style="font-size:12px;color:#666"></span>
   </div>
     <table>
@@ -864,7 +864,6 @@ async function verwerkAanvraag(id, goedkeuren) {
     await db.from("profiles").update({ verlofsaldo: nieuwSaldo }).eq("id", aanvraag.user_id);
     persoon.verlofsaldo = nieuwSaldo;
   }
-
   await db.from("verlofaanvragen").update({ status: "goedgekeurd" }).eq("id", id);
   await laadVerlofAanvragen();
   laadMaandstaat();
@@ -875,15 +874,15 @@ async function resetOverurenNaarNul() {
   const persoon = alleMensen.find(m => m.id === userId);
   if (!persoon || !maand) return;
   const [jaar, mnd] = maand.split("-").map(Number);
-  const volgendeMaand = mnd === 12 ? `${jaar + 1}-01-01` : `${jaar}-${String(mnd + 1).padStart(2, "0")}-01`;
-  if (!confirm(`Zijn de overuren van ${persoon.naam} t/m ${String(mnd).padStart(2,"0")}/${jaar} uitbetaald?\n\nDe overurenteller wordt dan vanaf ${volgendeMaand.split("-").reverse().join("/")} op 00:00 gezet.`)) return;
-  const { error } = await db.from("profiles").update({ overurensaldo: 0, overuren_vanaf: volgendeMaand }).eq("id", userId);
+  const eersteVanMaand = `${jaar}-${String(mnd).padStart(2, "0")}-01`;
+  const vorigeMnd = mnd === 1 ? `12/${jaar - 1}` : `${String(mnd - 1).padStart(2, "0")}/${jaar}`;
+  if (!confirm(`Zijn de overuren van ${persoon.naam} t/m ${vorigeMnd} uitbetaald?\n\nDe overurenteller wordt dan vanaf 01/${String(mnd).padStart(2, "0")}/${jaar} op 00:00 gezet.`)) return;
+  const { error } = await db.from("profiles").update({ overurensaldo: 0, overuren_vanaf: eersteVanMaand }).eq("id", userId);
   if (error) return alert("Reset mislukt: " + error.message);
   persoon.overurensaldo = 0;
-  persoon.overuren_vanaf = volgendeMaand;
+  persoon.overuren_vanaf = eersteVanMaand;
   laadMaandstaat();
 }
-
   startApp();
 </script>
 </body>
