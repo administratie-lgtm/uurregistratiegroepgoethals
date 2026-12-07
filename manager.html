@@ -36,7 +36,7 @@ button.no{background:#c62828;color:#fff;padding:7px 12px;font-size:13px}
 </style></head><body>
 <div class="hd">
   <div class="hd-l"><img src="logo.png" alt="Groep Goethals" style="height:48px" onerror="this.style.display='none'"><b>Team &amp; Aanvragen</b></div>
-  <div><button class="s" onclick="location.href='index.html'">← Mijn uren</button><button class="s" onclick="ververs()">Vernieuwen</button></div>
+  <div><button class="s" onclick="location.href='index.html'">← Mijn uren</button><button class="s" id="btn-push" onclick="zetPushAan()">🔔 Meldingen</button><button class="s" onclick="ververs()">Vernieuwen</button></div>
 </div>
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -219,6 +219,40 @@ function render(){
    <div class="card"><h3 style="margin:0 0 4px">Mijn team vandaag (${mijnTeam.length})</h3><div class="mu" style="margin-bottom:8px">Live overzicht van wie momenteel is ingeklokt of afwezig is</div>
   ${!mijnTeam.length?`<div class="mu">Geen medewerkers gekoppeld.</div>`:mijnTeam.map(m=>{const st=statusVan(m.id);return `<div class="rij"><div><b>${esc(m.naam)}</b>${m.bedrijf?` <span class="mu">(${esc(m.bedrijf)})</span>`:""}${st.detail?`<div class="mu">${esc(st.detail)}</div>`:""}</div><div><span class="st ${st.cls}">${esc(st.txt)}</span></div></div>`;}).join("")}</div>
   <button class="s" onclick="db.auth.signOut().then(login)">Afmelden</button>`;
+}
+const VAPID_PUBLIC_KEY = "BD_MOG0Di2BVDOivh-Jc17XhcLSp1aWDsVoOORtRC8zUom_nPzREpG9t7GabcJYdbmmhjSaHZHqyakjZW5Ah6-k";
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = atob(base64);
+  return Uint8Array.from([...rawData].map((c) => c.charCodeAt(0)));
+}
+
+async function zetPushAan() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    return alert("Pushmeldingen worden niet ondersteund. (iPhone: open de app via het startscherm).");
+  }
+  const toestemming = await Notification.requestPermission();
+  if (toestemming !== "granted") {
+    return alert("Je hebt meldingen geblokkeerd. Sta dit toe in de instellingen van je gsm.");
+  }
+  const reg = await navigator.serviceWorker.register("sw.js");
+  await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+  });
+  const json = sub.toJSON();
+  const { error } = await db.from("push_subscriptions").upsert({
+    user_id: me.id,
+    endpoint: json.endpoint,
+    p256dh: json.keys.p256dh,
+    auth: json.keys.auth
+  }, { onConflict: "endpoint" });
+
+  if (error) return alert("Fout bij opslaan toestel: " + error.message);
+  alert("Gelukt! Je ontvangt nu pushmeldingen op dit toestel.");
 }
 init();
 </script></body></html>
