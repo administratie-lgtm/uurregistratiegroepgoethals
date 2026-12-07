@@ -46,7 +46,7 @@ const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),$=id=>document.getElem
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const TYPE_LBL={verlof:"Verlof",vervangfeestdag:"Vervangfeestdag",recup:"Recup",ziekte:"Ziekte"};
 
-let me=null,prof=null,alleMensen=[],mijnTeamIds=new Set(),plaatsen=new Map(),regVandaag=[],afwAlles=[],aanvragen=[],msg=null;
+let me=null,prof=null,alleMensen=[],mijnTeamIds=new Set(),plaatsen=new Map(),regVandaag=[],afwAlles=[],aanvragen=[],alleAanvragen=[],msg=null;
 let planJaar=new Date().getFullYear(),planMaand=new Date().getMonth();
 
 async function init(){
@@ -89,7 +89,8 @@ async function load(){
     }).map(m=>m.id));
   }
   regVandaag=(rRes.data||[]).filter(r=>mijnTeamIds.has(r.user_id));
-  aanvragen=(aRes.data||[]).filter(a=>mijnTeamIds.has(a.user_id));
+  alleAanvragen=aRes.data||[];
+  aanvragen=alleAanvragen.filter(a=>mijnTeamIds.has(a.user_id));
   afwAlles=afwRes.data||[];
 }
 function statusVan(uid){
@@ -172,11 +173,15 @@ async function verwerk(id,goedkeuren){
 function wisselMaand(d){planMaand+=d;if(planMaand>11){planMaand=0;planJaar++;}if(planMaand<0){planMaand=11;planJaar--;}render();}
 
 function overlapCollegas(a){
-  const ids=new Set(afwAlles.filter(x=>x.user_id!==a.user_id&&x.datum>=a.start_datum&&x.datum<=a.eind_datum).map(x=>x.user_id));
-  const namen=Array.from(ids).map(id=>(alleMensen.find(t=>t.id===id)||{}).naam).filter(Boolean);
-  return namen.length?`<br><span class="ovl">⚠️ Ook al afwezig: ${esc(namen.join(", "))}</span>`:"";
+  const afwIds=new Set(afwAlles.filter(x=>x.user_id!==a.user_id&&x.datum>=a.start_datum&&x.datum<=a.eind_datum).map(x=>x.user_id));
+  const aanvrIds=new Set(alleAanvragen.filter(x=>x.id!==a.id&&x.user_id!==a.user_id&&x.start_datum<=a.eind_datum&&x.eind_datum>=a.start_datum).map(x=>x.user_id));
+  const afwNamen=Array.from(afwIds).map(id=>(alleMensen.find(t=>t.id===id)||{}).naam).filter(Boolean);
+  const aanvrNamen=Array.from(aanvrIds).filter(id=>!afwIds.has(id)).map(id=>(alleMensen.find(t=>t.id===id)||{}).naam).filter(Boolean);
+  const delen=[];
+  if(afwNamen.length)delen.push("Ook al afwezig: "+esc(afwNamen.join(", ")));
+  if(aanvrNamen.length)delen.push("Ook aangevraagd door: "+esc(aanvrNamen.join(", ")));
+  return delen.length?`<br><span class="ovl">⚠️ ${delen.join(" · ")}</span>`:"";
 }
-
 function maandPlanningHtml(){
   const prefix=`${planJaar}-${String(planMaand+1).padStart(2,"0")}`;
   const mndLabel=new Date(planJaar,planMaand,1).toLocaleDateString("nl-BE",{month:"long",year:"numeric"});
