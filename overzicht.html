@@ -434,9 +434,11 @@ function klokDetails(lijst) {
   document.getElementById("tot-dagen").textContent = gewerkteDagen;
   document.getElementById("tot-overuren").textContent = formatSaldo(cumOverurenMin);
   document.getElementById("tot-verlof").textContent = formatMinuten(Math.round((Number(persoon.verlofsaldo) || 0) * 60));
+  const startUurNetjes = Math.round((Number(persoon.overurensaldo) || 0) * 100) / 100;
+  const startMinNetjes = formatSaldo(Math.round((Number(persoon.overurensaldo) || 0) * 60));
   document.getElementById("overuren-info").textContent = effectieveStart
-    ? `Teller loopt vanaf ${effectieveStart.split("-").reverse().join("/")} (startsaldo: ${persoon.overurensaldo || 0}u)`
-    : `Nog geen check-in geregistreerd (startsaldo: ${persoon.overurensaldo || 0}u)`;
+    ? `Teller loopt vanaf ${effectieveStart.split("-").reverse().join("/")} (startsaldo: ${startMinNetjes} / ${startUurNetjes}u)`
+    : `Nog geen check-in geregistreerd (startsaldo: ${startMinNetjes} / ${startUurNetjes}u)`;
 }
   function exporteerExcel() {
   const naam = document.getElementById("rapport-naam").textContent;
