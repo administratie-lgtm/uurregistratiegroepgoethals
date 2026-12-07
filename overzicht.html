@@ -106,7 +106,7 @@ tr.feestdag td { border-color: #ffcdd2; }
       <div class="stat s-oranje"><b id="tot-verlof">00:00</b>Verlofsaldo</div>
     </div>
       <div style="margin:-8px 0 14px;display:flex;gap:10px;align-items:center" class="no-print">
-    <button style="background:#6a1b9a;font-size:12px;padding:5px 10px" onclick="resetOverurenNaarNul()">Vorige maand uitbetaald → teller op 0 zetten vanaf de 1e van deze maand</button>
+    <button style="background:#6a1b9a;font-size:12px;padding:5px 10px" onclick="resetOverurenNaarNul()">Overuren uitbetaald verwerken (vanaf de 1e van deze maand)</button>
     <span id="overuren-info" style="font-size:12px;color:#666"></span>
   </div>
     <table>
@@ -175,6 +175,7 @@ tr.feestdag td { border-color: #ffcdd2; }
   let huidigePerDag = {};
   let bewerkDatumInfo = null;
   let huidigeAfwMap = {};
+  let saldoTotEersteVanMaandMin = 0;
 const AFW_LABEL = { verlof: "Verlof", vervangfeestdag: "Vervangfeestdag", ziekte: "Ziekte", recup: "Inhaalrust / Recup", klein_verlet: "Klein verlet", onbetaald: "Onbetaald", opleiding: "Opleiding" };
 const formatSaldo = min => { const r = Math.round(min); return r === 0 ? "00:00" : (r > 0 ? "+" : "-") + formatMinuten(Math.abs(r)); };
 function belgischeFeestdagen(jaar) {
@@ -359,9 +360,11 @@ function klokDetails(lijst) {
  let cur = effectieveStart ? new Date(effectieveStart + "T12:00:00") : new Date("2099-01-01T12:00:00");
 
   const eindLimiet = new Date(jaar, mnd - 1, aantalDagen, 12, 0, 0);
-
+  saldoTotEersteVanMaandMin = cumOverurenMin;
   while (cur <= eindLimiet) {
     const k = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, "0")}-${String(cur.getDate()).padStart(2, "0")}`;
+    if (k === maandStartIso) saldoTotEersteVanMaandMin = cumOverurenMin;
+
     const fd = belgischeFeestdagen(cur.getFullYear())[k] || null;
     const afw = afwAlle[k] || null;
     const plan = geplandeMinuten(persoon, cur);
@@ -876,13 +879,32 @@ async function resetOverurenNaarNul() {
   const [jaar, mnd] = maand.split("-").map(Number);
   const eersteVanMaand = `${jaar}-${String(mnd).padStart(2, "0")}-01`;
   const vorigeMnd = mnd === 1 ? `12/${jaar - 1}` : `${String(mnd - 1).padStart(2, "0")}/${jaar}`;
-  if (!confirm(`Zijn de overuren van ${persoon.naam} t/m ${vorigeMnd} uitbetaald?\n\nDe overurenteller wordt dan vanaf 01/${String(mnd).padStart(2, "0")}/${jaar} op 00:00 gezet.`)) return;
-  const { error } = await db.from("profiles").update({ overurensaldo: 0, overuren_vanaf: eersteVanMaand }).eq("id", userId);
-  if (error) return alert("Reset mislukt: " + error.message);
-  persoon.overurensaldo = 0;
+  const huidigUur = Math.round((saldoTotEersteVanMaandMin / 60) * 100) / 100;
+  const invoer = prompt(
+    `Overuren van ${persoon.naam} t/m ${vorigeMnd}: ${formatSaldo(saldoTotEersteVanMaandMin)} (${huidigUur}u).\n\nHoeveel overuren zijn er uitbetaald?\n(Laat het volledige bedrag staan om op 00:00 te zetten, of vul bijv. 20 of 20:30 in)`,
+    huidigUur > 0 ? String(huidigUur) : "0"
+  );
+  if (invoer === null) return;
+
+  let uitbetaaldMin = 0;
+  const schoon = invoer.trim().replace(",", ".");
+  if (schoon.includes(":")) {
+    const [u, m] = schoon.split(":").map(Number);
+    uitbetaaldMin = (Math.abs(u || 0) * 60 + (m || 0)) * (u < 0 ? -1 : 1);
+  } else {
+    uitbetaaldMin = Math.round((parseFloat(schoon) || 0) * 60);
+  }
+
+  const nieuwStartUur = Math.round(((saldoTotEersteVanMaandMin - uitbetaaldMin) / 60) * 100) / 100;
+  if (!confirm(`Bevestiging voor ${persoon.naam}:\n• Uitbetaald: ${formatMinuten(uitbetaaldMin)}\n• Nieuw startsaldo vanaf 01/${String(mnd).padStart(2, "0")}/${jaar}: ${formatSaldo(saldoTotEersteVanMaandMin - uitbetaaldMin)}\n\nDoorgaan?`)) return;
+
+  const { error } = await db.from("profiles").update({ overurensaldo: nieuwStartUur, overuren_vanaf: eersteVanMaand }).eq("id", userId);
+  if (error) return alert("Opslaan mislukt: " + error.message);
+  persoon.overurensaldo = nieuwStartUur;
   persoon.overuren_vanaf = eersteVanMaand;
   laadMaandstaat();
 }
+
   startApp();
 </script>
 </body>
