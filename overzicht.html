@@ -332,10 +332,13 @@ function klokDetails(lijst) {
   const startDatum = new Date(haalVanafIso + "T00:00:00").toISOString();
   const eindDatum = new Date(jaar, mnd, 2).toISOString();
 
-  const [{ data: regels }, { data: afwLijst }] = await Promise.all([
+   const [{ data: regels }, { data: afwLijst }, { data: eersteReg }] = await Promise.all([
     db.from("registraties").select("id, tijd, type, plaats_id").eq("user_id", userId).gte("tijd", startDatum).lt("tijd", eindDatum).order("tijd", { ascending: true }),
-    db.from("afwezigheden").select("*").eq("user_id", userId).gte("datum", haalVanafIso).lte("datum", maandEindIso)
+    db.from("afwezigheden").select("*").eq("user_id", userId).gte("datum", haalVanafIso).lte("datum", maandEindIso),
+    db.from("registraties").select("tijd").eq("user_id", userId).order("tijd", { ascending: true }).limit(1)
   ]);
+  const eersteOoitDt = eersteReg && eersteReg.length ? new Date(eersteReg[0].tijd) : null;
+  const eersteKlokDag = eersteOoitDt ? `${eersteOoitDt.getFullYear()}-${String(eersteOoitDt.getMonth() + 1).padStart(2, "0")}-${String(eersteOoitDt.getDate()).padStart(2, "0")}` : null;
 
   const perDag = groepeerPerWerkdag(regels, jaar, mnd), feestdagen = belgischeFeestdagen(jaar), dagNamen = ["zo", "ma", "di", "wo", "do", "vr", "za"];
   huidigeAfwMap = {}; (afwLijst || []).forEach(a => { if (a.datum >= maandStartIso) huidigeAfwMap[a.datum] = a; });
@@ -352,11 +355,9 @@ function klokDetails(lijst) {
   const afwAlle = {};
   (afwLijst || []).forEach(a => afwAlle[a.datum] = a);
 
-   const alleDagenKeys = Object.keys(perDagAlle).sort();
-   const eersteKlokDag = alleDagenKeys.length ? alleDagenKeys.at(0) : null;
-  const effectieveStart = (!eersteKlokDag || eersteKlokDag > resetVanaf) ? eersteKlokDag : resetVanaf;
+ const effectieveStart = !eersteKlokDag ? null : (eersteKlokDag > resetVanaf ? eersteKlokDag : resetVanaf);
+ let cur = effectieveStart ? new Date(effectieveStart + "T12:00:00") : new Date("2099-01-01T12:00:00");
 
-  let cur = effectieveStart ? new Date(effectieveStart + "T12:00:00") : new Date("2099-01-01T12:00:00");
   const eindLimiet = new Date(jaar, mnd - 1, aantalDagen, 12, 0, 0);
 
   while (cur <= eindLimiet) {
@@ -430,7 +431,9 @@ function klokDetails(lijst) {
   document.getElementById("tot-dagen").textContent = gewerkteDagen;
   document.getElementById("tot-overuren").textContent = formatSaldo(cumOverurenMin);
   document.getElementById("tot-verlof").textContent = formatMinuten(Math.round((Number(persoon.verlofsaldo) || 0) * 60));
-  document.getElementById("overuren-info").textContent = `Teller loopt vanaf ${resetVanaf.split("-").reverse().join("/")} (startsaldo: ${persoon.overurensaldo || 0}u)`;
+  document.getElementById("overuren-info").textContent = effectieveStart
+    ? `Teller loopt vanaf ${effectieveStart.split("-").reverse().join("/")} (startsaldo: ${persoon.overurensaldo || 0}u)`
+    : `Nog geen check-in geregistreerd (startsaldo: ${persoon.overurensaldo || 0}u)`;
 }
   function exporteerExcel() {
   const naam = document.getElementById("rapport-naam").textContent;

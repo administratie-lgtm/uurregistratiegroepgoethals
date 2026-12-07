@@ -58,15 +58,20 @@ async function berekenRecupSaldo(){
   recupMinuten=Math.round((Number(prof.overurensaldo)||0)*60);
   if(tab==="verlof")render();
   const vanaf=prof.overuren_vanaf||"2026-01-01",nu=new Date(),totIso=`${nu.getFullYear()}-${String(nu.getMonth()+1).padStart(2,"0")}-${String(nu.getDate()).padStart(2,"0")}`;
-  const{data:reg,error:e1}=await db.from("registraties").select("tijd,type").eq("user_id",me.id).gte("tijd",new Date(vanaf+"T00:00:00").toISOString()).order("tijd",{ascending:true});
-  const{data:afw}=await db.from("afwezigheden").select("*").eq("user_id",me.id).gte("datum",vanaf).lte("datum",totIso);
+    const[{data:reg,error:e1},{data:afw},{data:eersteReg}]=await Promise.all([
+    db.from("registraties").select("tijd,type").eq("user_id",me.id).gte("tijd",new Date(vanaf+"T00:00:00").toISOString()).order("tijd",{ascending:true}),
+    db.from("afwezigheden").select("*").eq("user_id",me.id).gte("datum",vanaf).lte("datum",totIso),
+    db.from("registraties").select("tijd").eq("user_id",me.id).order("tijd",{ascending:true}).limit(1)
+  ]);
   if(e1)return;
+  const eersteDt=eersteReg&&eersteReg.length?new Date(eersteReg[0].tijd):null;
+  const eerste=eersteDt?`${eersteDt.getFullYear()}-${String(eersteDt.getMonth()+1).padStart(2,"0")}-${String(eersteDt.getDate()).padStart(2,"0")}`:null;
+  const start=!eerste?null:(eerste>vanaf?eerste:vanaf);
+  if(!start)return;
   let totMin=recupMinuten;
   const perDag={},afwMap={};
   (reg||new Array()).forEach(r=>{const dt=new Date(r.tijd),k=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;let l=Reflect.get(perDag,k);if(!l){l=new Array();Reflect.set(perDag,k,l);}l.push({...r,dt});});
   (afw||new Array()).forEach(a=>Reflect.set(afwMap,a.datum,a));
-  const keys=Object.keys(perDag).sort(),eerste=keys.length?keys.at(0):null,start=(!eerste||eerste>vanaf)?eerste:vanaf;
-  if(!start)return;
   let cur=new Date(start+"T12:00:00");
   const eind=new Date(nu.getFullYear(),nu.getMonth(),nu.getDate(),12,0,0);
   while(cur<=eind){
