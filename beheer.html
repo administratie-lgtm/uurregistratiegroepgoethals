@@ -68,7 +68,7 @@ const opt=(arr,sel,leeg)=>(leeg?`<option value="">${leeg}</option>`:"")+arr.map(
 async function init(){const{data:{session}}=await db.auth.getSession();if(!session)return login();me=session.user;await load();render()}
 function login(){$("app").innerHTML=`<div class="card"><h3>Aanmelden als admin</h3><label>E-mail</label><input id="em" type="email"><label>Wachtwoord</label><input id="pw" type="password"><button onclick="inlog()">Aanmelden</button><div id="lm"></div></div>`}
 async function inlog(){const{error}=await db.auth.signInWithPassword({email:$("em").value,password:$("pw").value});if(error)$("lm").innerHTML=`<div class="msg bad">${esc(error.message)}</div>`;else init()}
-async function load(){const[a,b,c]=await Promise.all([db.from("profiles").select("id,naam,email,rol,manager_id,manager_ids,standaard_plaats_id,badge_actief,bedrijf,rooster,verlofsaldo,overurensaldo,mag_thuiswerken,mag_werven").order("naam"),db.from("plaatsen").select("*").order("naam"),db.from("kiosken").select("*").eq("actief",true).order("created_at",{ascending:false})]);mensen=a.data||[];plaatsen=b.data||[];kiosken=c.data||[]}
+async function load(){const[a,b,c]=await Promise.all([db.from("profiles").select("id,naam,email,rol,manager_id,manager_ids,standaard_plaats_id,badge_actief,bedrijf,rooster,verlofsaldo,overurensaldo,mag_thuiswerken,mag_werven,thuis_adres,thuis_lat,thuis_lng,thuis_straal_m").order("naam"),db.from("plaatsen").select("*").order("naam"),db.from("kiosken").select("*").eq("actief",true).order("created_at",{ascending:false})]);mensen=a.data||[];plaatsen=b.data||[];kiosken=c.data||[]}
 async function fn(body){const{data,error}=await db.functions.invoke("beheer-medewerkers",{body});
  if(error){let t=error.message;try{t=(await error.context.json()).fout||t}catch{}return{fout:t}}return data}
 async function klaar(r,ok){msg=r&&r.fout?{c:"bad",t:r.fout}:{c:"ok",t:ok};await load();render()}
@@ -185,6 +185,18 @@ function render(){const mij=mensen.find(m=>m.id===me.id);
   <div><label>Verlofsaldo (uu:mm)</label><input type="text" placeholder="bv. 83:17" value="${minNaarKlok(Math.round((m.verlofsaldo??0)*60))}" onchange="upd('${m.id}','verlofsaldo',klokNaarUren(this.value))"></div>
   <div><label>Overurensaldo (uu:mm)</label><input type="text" placeholder="bv. 4:00" value="${minNaarKlok(Math.round((m.overurensaldo??0)*60))}" onchange="upd('${m.id}','overurensaldo',klokNaarUren(this.value))"></div>
   <div><label>Actief uurrooster</label><div style="padding:8px 10px;background:#f7f5f8;border:1px solid #e6dde6;border-radius:10px;font-size:13px;color:#3a3340;min-height:38px;display:flex;align-items:center">${esc(roosterTekst(m.rooster))}</div></div>
+  ${m.mag_thuiswerken?`<div style="grid-column:1/-1;background:#f7f5f8;border:1px solid #e6dde6;border-radius:10px;padding:10px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+    <b style="font-size:13px;color:#3a3340">🏠 Thuiswerklocatie (GPS-controle)</b>
+  ${m.thuis_lat!=null&&m.thuis_lng!=null?`<a class="mu" target="_blank" href="https://www${String.fromCharCode(46)}google${String.fromCharCode(46)}com/maps?q=${m.thuis_lat},${m.thuis_lng}">📍 Controleer op kaart</a>`:""}
+  </div>
+  <div class="g">
+    <div style="grid-column:span 2"><label>Thuisadres</label><div style="display:flex;gap:6px"><input id="t_adr_${m.id}" value="${esc(m.thuis_adres||"")}" placeholder="bv. Kerkstraat 12, 9990 Maldegem" onchange="upd('${m.id}','thuis_adres',this.value.trim())"><button type="button" class="s" onclick="zoekThuisGps('${m.id}')">Zoek GPS</button></div></div>
+    <div><label>Breedtegraad (lat)</label><input type="number" step="any" value="${m.thuis_lat??""}" placeholder="bv. 51.2093" onchange="upd('${m.id}','thuis_lat',this.value===''?null:parseFloat(this.value))"></div>
+    <div><label>Lengtegraad (lng)</label><input type="number" step="any" value="${m.thuis_lng??""}" placeholder="bv. 3.2247" onchange="upd('${m.id}','thuis_lng',this.value===''?null:parseFloat(this.value))"></div>
+    <div><label>Straal (meter)</label><input type="number" min="20" max="5000" value="${m.thuis_straal_m??100}" onchange="upd('${m.id}','thuis_straal_m',parseInt(this.value)||100)"></div>
+  </div>
+</div>`:""}
   <div style="grid-column:1/-1"><label>Managers (1 of meerdere)</label><div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px;background:#f7f5f8;border:1px solid #e6dde6;border-radius:10px;align-items:center">${M.filter(x=>x[0]!==m.id).map(([mid,mnaam])=>{const list=Array.isArray(m.manager_ids)&&m.manager_ids.length?m.manager_ids:(m.manager_id?[m.manager_id]:[]);const chk=list.includes(mid);return `<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;margin:0;padding:3px 8px;background:${chk?"#f4e6f4":"#fff"};border:1px solid ${chk?"#a000a0":"#ddd"};border-radius:6px;cursor:pointer;color:#2a1f2a"><input type="checkbox" style="width:auto" ${chk?"checked":""} onchange="toggleMgr('${m.id}','${mid}',this.checked)">${esc(mnaam)}</label>`;}).join("")||'<span class="mu">— geen —</span>'}</div></div>
  </div>
  <div style="margin-top:8px"><button class="s" onclick="hernoem('${m.id}')">Naam wijzigen</button><button class="s" onclick="pin('${m.id}')">Pincode</button><button class="s" onclick="badge('${m.id}')">Nieuwe badge</button><button class="s" onclick="openRooster('${m.id}')">Uurrooster</button>
@@ -321,6 +333,23 @@ async function toggleMgr(uid,mid,aan){
   const eerste=list[0]||null;
   const{error}=await db.from("profiles").update({manager_id:eerste,manager_ids:list}).eq("id",uid);
   await klaar({fout:error?error.message:null},"Managers bijgewerkt");
+}
+async function zoekThuisGps(uid){
+  const el=$("t_adr_"+uid);
+  const adres=el?el.value.trim():"";
+  if(!adres)return alert("Vul eerst een thuisadres in.");
+  try{
+    const url=`https://nominatim${String.fromCharCode(46)}openstreetmap${String.fromCharCode(46)}org/search?format=json&limit=1&countrycodes=be,nl&q=${encodeURIComponent(adres)}`;
+    const res=await fetch(url);
+    const data=await res.json();
+    if(!data||!data.length)return alert("Geen locatie gevonden voor dit adres. Vul lat/lng handmatig in.");
+    const lat=Number(Number(data[0].lat).toFixed(6));
+    const lng=Number(Number(data[0].lon).toFixed(6));
+    const{error}=await db.from("profiles").update({thuis_adres:adres,thuis_lat:lat,thuis_lng:lng}).eq("id",uid);
+    await klaar(error?{fout:error.message}:null,"Thuisadres en GPS-coördinaten opgeslagen");
+  }catch(e){
+    alert("Fout bij opzoeken adres: "+e.message);
+  }
 }
 init();
 </script></body></html>
