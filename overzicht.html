@@ -378,7 +378,7 @@ function klokDetails(lijst) {
       l.forEach(x => { if (x.type === "pauze_start") ps = x.dt; if (x.type === "pauze_einde" && ps) { pMin += (x.dt - ps) / 60000; ps = null; } });
       if (s1 && e1 && bMin > 0) {
         let tp = Math.round(pMin);
-        if (bMin > 360 && tp < 30) tp = 30;
+        if (bMin >= 361 && tp < 30) tp = 30;
         nMin = Math.max(0, Math.round(bMin) - tp);
       }
     }
@@ -409,7 +409,7 @@ function klokDetails(lijst) {
       lijst.forEach(x => { if (x.type === "pauze_start") pauzeStart = x.dt; if (x.type === "pauze_einde" && pauzeStart) { gekloktePauzeMin += (x.dt - pauzeStart) / 60000; pauzeStart = null; } });
       if (eersteStart && laatsteEinde && brutoMin > 0) {
         let toegepastePauze = Math.round(gekloktePauzeMin), autoMelding = "";
-        if (brutoMin > 360 && toegepastePauze < 30) { toegepastePauze = 30; autoMelding = " (auto)"; }
+        if (brutoMin >= 361 && toegepastePauze < 30) { toegepastePauze = 30; autoMelding = " (auto)"; }
         nettoMin = Math.max(0, Math.round(brutoMin) - toegepastePauze);
         totaalNettoMin += nettoMin; totaalPauzeMin += toegepastePauze; gewerkteDagen++;
         pauzeTekst = pauzeOpmaak(toegepastePauze, autoMelding, det.pauzeL, "<br>");
@@ -517,7 +517,7 @@ async function exporteerAllesExcel() {
       let toegepastePauze = Math.round(gekloktePauzeMin);
         if (eersteStart && laatsteEinde && brutoMin > 0) {
         let autoMelding = "";
-        if (brutoMin > 360 && toegepastePauze < 30) {
+        if (brutoMin >= 361 && toegepastePauze < 30) {
           toegepastePauze = 30;
           autoMelding = " (auto)";
         }
@@ -602,7 +602,7 @@ async function printAlles() {
         }
       });
       let pauzeTekst = "-";let nettoTekst = "-";if (eersteStart && laatsteEinde && brutoMin > 0) {
-        let toegepastePauze = Math.round(gekloktePauzeMin);let autoMelding = "";if (brutoMin > 360 && toegepastePauze < 30) {
+        let toegepastePauze = Math.round(gekloktePauzeMin);let autoMelding = "";if (brutoMin >= 361 && toegepastePauze < 30) {
           toegepastePauze = 30;autoMelding = " (auto)";
         }
         const nettoMin = Math.max(0, Math.round(brutoMin) - toegepastePauze);

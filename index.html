@@ -84,7 +84,7 @@ async function berekenRecupSaldo(){
       if(x.type==="pauze_start")ps=x.dt;
       if(x.type==="pauze_einde"&&ps){pMin+=(x.dt-ps)/60000;ps=null;}
     });
-    if(bMin>0){let tp=Math.round(pMin);if(bMin>360&&tp<30)tp=30;nMin=Math.max(0,Math.round(bMin)-tp);}
+    if(bMin>0){let tp=Math.round(pMin);if(bMin>=361&&tp<30)tp=30;nMin=Math.max(0,Math.round(bMin)-tp);}
     let gMin=fd?plan:0;
     if(a&&a.type!=="onbetaald")gMin=a.uren!=null&&a.uren!==""?Math.round(Number(a.uren)*60):plan;
     const dagAfgesloten=l.some(x=>x.type==="dag_einde");
@@ -136,7 +136,7 @@ function calc(st){const n=Date.now()/60000;if(!st.day)return{net:0,wk:0,rij:0,bu
  const tot=(st.day.e??n)-st.day.s+st.done,ps=st.paus.concat(st.p?[{s:st.p.s,e:n}]:[]),pz=ps.reduce((a,x)=>a+x.e-x.s,0);
  const ov=(a,b,c,d)=>Math.max(0,Math.min(b,d)-Math.max(a,c));
  const wk=st.werven.concat(st.w?[{s:st.w.s,e:n}]:[]).reduce((a,x)=>a+x.e-x.s-ps.reduce((b,p)=>b+ov(x.s,x.e,p.s,p.e),0),0);
- const bump=tot>360?Math.max(0,30-pz):0, net=Math.max(0,tot-pz-bump); // minimum 30 min pauze bij > 6u
+ const bump=tot>=361?Math.max(0,30-pz):0, net=Math.max(0,tot-pz-bump); // minimum 30 min pauze bij > 6u
  return{net,wk,rij:Math.max(0,net-wk),bump,pz}}
 const pos=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,()=>no(new Error("Locatie is verplicht. Sta locatietoegang toe in je instellingen.")),{enableHighAccuracy:true,timeout:15000,maximumAge:0}):no(new Error("Geolocatie niet beschikbaar op dit toestel.")));
 async function adres(lat,lng){try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=nl&lat=${lat}&lon=${lng}`);return(await r.json()).display_name||null}catch{return null}}
