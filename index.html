@@ -159,7 +159,7 @@ async function klok(type,plaats){msg={c:"warn",t:"Locatie bepalen…"};render();
   }
   else if(plaats==="stal"){const st=besteStal(c);if(!st)throw new Error("Je staat niet binnen de straal van een stal. Klokken op stal is hier niet mogelijk.");pl=st.id}
   else if(plaats==="werf"){const wf=besteWerf(c);if(!wf)throw new Error("Je staat niet binnen de straal van een werf. Klokken op een werf is hier niet mogelijk.");pl=wf.id}
-  else if(plaats==="auto"){const b=besteStart(c);if(!b)throw new Error("Je staat niet bij een stal, het bureel of de startlocatie in Eeklo. Klokken is hier niet mogelijk.");if(b.id==="thuis_start"){pl=null;notitie="Thuis";}else{pl=b.id;}}
+  else if(plaats==="auto"){const b=besteStart(c);if(!b)throw new Error("Je staat niet bij een stal, het bureel of de startlocatie in Eeklo. Klokken is hier niet mogelijk.");if(b.id==="thuis_start"){pl=null;notitie="Thuiswerk";}else{pl=b.id;}}
   const a=await adres(c.latitude,c.longitude);
   const{error}=await db.from("registraties").insert({user_id:me.id,type,plaats_id:pl||null,lat:c.latitude,lng:c.longitude,nauwkeurigheid:Math.round(c.accuracy),adres:a,notitie});
   if(error)throw new Error(error.message);
