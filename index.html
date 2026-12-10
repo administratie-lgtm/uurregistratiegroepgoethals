@@ -163,7 +163,7 @@ async function klok(type,plaats){msg={c:"warn",t:"Locatie bepalen…"};render();
   const a=await adres(c.latitude,c.longitude);
   const{error}=await db.from("registraties").insert({user_id:me.id,type,plaats_id:pl||null,lat:c.latitude,lng:c.longitude,nauwkeurigheid:Math.round(c.accuracy),adres:a,notitie});
   if(error)throw new Error(error.message);
-  const locTxt=notitie?" – Thuiswerk":(pl&&plaatsen.find(x=>x.id===pl)?" – "+plaatsen.find(x=>x.id===pl).naam:"");
+  const locTxt=notitie?(isThuis?" – Thuiswerk":" – Thuis"):(pl&&plaatsen.find(x=>x.id===pl)?" – "+plaatsen.find(x=>x.id===pl).naam:"");
   msg={c:"ok",t:"Geregistreerd om "+hm(Date.now())+locTxt+(a?" · "+a:"")}}
   catch(e){msg={c:"bad",t:e.message}}await load();render()}
 const btn=(t,a,c="")=>`<button class="${c}" onclick="${a}">${t}</button>`;
