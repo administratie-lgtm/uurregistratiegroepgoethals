@@ -422,7 +422,7 @@ function klokDetails(lijst) {
     const isVandaag = datumObj.getFullYear() === vandaag.getFullYear() && datumObj.getMonth() === vandaag.getMonth() && datumObj.getDate() === vandaag.getDate();
     const nogBezig = isVandaag && nettoMin === 0 && lijst && lijst.length > 0;
     const dagSaldoMin = (nettoMin + gedektMin) - planMin;
-    const isToekomst = (datumObj > vandaag || nogBezig) && nettoMin === 0 && !afw && !feestNaam;
+    const isToekomst = (datumObj > vandaag || nogBezig || !effectieveStart || isoDatum < effectieveStart) && nettoMin === 0 && !afw && !feestNaam;
     const locKolom = [locaties, tags].filter(Boolean).join("<br>");
     const saldoTxt = isToekomst || (dagSaldoMin === 0 && planMin === 0 && nettoMin === 0) ? "--" : `<span class="${dagSaldoMin >= 0 ? "plus" : "min"}">${formatSaldo(dagSaldoMin)}</span>`;
     html += `<tr class="${trClass}"><td>${dagLabel}</td><td>${locKolom}</td><td>${inTijd}</td><td>${uitTijd}</td><td class="rechts">${pauzeTekst}</td><td class="rechts">${nettoTekst}</td><td class="rechts">${saldoTxt}</td><td class="no-print" style="text-align:right;"><button class="sec" style="padding:2px 7px;font-size:11px;" onclick="openBewerkModal(${jaar},${mnd},${d})">✏️ Edit</button></td></tr>`;
