@@ -156,10 +156,11 @@ async function klok(type,plaats){msg={c:"warn",t:"Locatie bepalen…"};render();
     }
     pl=null;
     notitie="Thuiswerk";
+    localStorage.setItem("gg_thuis_modus","1");
   }
   else if(plaats==="stal"){const st=besteStal(c);if(!st)throw new Error("Je staat niet binnen de straal van een stal. Klokken op stal is hier niet mogelijk.");pl=st.id}
   else if(plaats==="werf"){const wf=besteWerf(c);if(!wf)throw new Error("Je staat niet binnen de straal van een werf. Klokken op een werf is hier niet mogelijk.");pl=wf.id}
-  else if(plaats==="auto"){const b=besteStart(c);if(!b)throw new Error("Je staat niet bij een stal, het bureel of de startlocatie in Eeklo. Klokken is hier niet mogelijk.");if(b.id==="thuis_start"){pl=null;notitie="Thuiswerk";}else{pl=b.id;}}
+  else if(plaats==="auto"){const b=besteStart(c);if(!b)throw new Error("Je staat niet bij een stal, het bureel of de startlocatie in Eeklo. Klokken is hier niet mogelijk.");if(b.id==="thuis_start"){pl=null;notitie="Thuiswerk";localStorage.removeItem("gg_thuis_modus");}else{pl=b.id;}}
   const a=await adres(c.latitude,c.longitude);
   const{error}=await db.from("registraties").insert({user_id:me.id,type,plaats_id:pl||null,lat:c.latitude,lng:c.longitude,nauwkeurigheid:Math.round(c.accuracy),adres:a,notitie});
   if(error)throw new Error(error.message);
@@ -250,7 +251,7 @@ function render(){
   }
   const st=state(),c=calc(st),start=prof&&plaatsen.find(x=>x.id===prof.standaard_plaats_id),werven=plaatsen.filter(x=>x.type==="werf"),pn=id=>(plaatsen.find(x=>x.id===id)||{}).naam;
   const ended=st.day&&st.day.e!==null;let b="";
-  const thuisBezig=!prof?.mag_tweede_start&&regs.some(r=>r.type==="dag_start"&&r.notitie==="Thuiswerk");
+  const thuisBezig=regs.some(r=>r.type==="dag_start"&&r.notitie==="Thuiswerk")&&(!prof?.mag_tweede_start||localStorage.getItem("gg_thuis_modus")==="1");
   const thuisKnop=prof?.mag_thuiswerken?btn("🏠 Thuiswerk starten","klok('dag_start','thuis')","sec"):"";
   const actPlaats=st.w?plaatsen.find(x=>x.id===st.w.id):null;
   const opStal=actPlaats?.type==="stal";
