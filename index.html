@@ -147,7 +147,7 @@ function besteStal(c){let b=null,bd=1e12;for(const p of plaatsen){if(p.type!=="s
 function besteWerf(c){let b=null,bd=1e12;for(const p of plaatsen){if(p.type!=="werf"||p.actief===false)continue;const d=afst(c.latitude,c.longitude,p.lat,p.lng);if(d-Math.min(c.accuracy||0,100)<=(p.straal_m||100)&&d<bd){b=p;bd=d}}return b}
 async function klok(type,plaats){msg={c:"warn",t:"Locatie bepalen…"};render();
   try{const{coords:c}=await pos();let pl=plaats,notitie=null;
-  const isThuis=plaats==="thuis"||(type==="dag_einde"&&regs.some(r=>r.type==="dag_start"&&r.notitie==="Thuiswerk"));
+  const isThuis=plaats==="thuis";
    if(isThuis){
     if(prof?.thuis_lat!=null && prof?.thuis_lng!=null){
       const d=afst(c.latitude,c.longitude,prof.thuis_lat,prof.thuis_lng);
