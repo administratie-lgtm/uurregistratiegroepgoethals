@@ -185,7 +185,7 @@ ${tab==="tablets"?`
     </div>
   </div>`).join("")}
 </div>
- ${mensen.map(m=>{const gl=geenLogin(m.email),zelf=m.id===me.id;return `<div class="card" style="padding:12px 14px;margin-bottom:10px">
+ `:""}${tab==="medewerkers"?`${mensen.map(m=>{const gl=geenLogin(m.email),zelf=m.id===me.id;return `<div class="card" style="padding:12px 14px;margin-bottom:10px">
  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
  <div><b>${esc(m.naam)}</b> ${gl?'<span class="tag u">enkel tablet</span>':`<span class="tag">${esc(m.email)}</span>`}${m.badge_actief?"":' <span class="tag u">uitgeschakeld</span>'}</div>
  <div style="display:flex;gap:14px;flex-wrap:wrap"><label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;cursor:pointer;color:#2a1f2a"><input type="checkbox" style="width:auto" ${m.mag_werven?"checked":""} onchange="upd('${m.id}','mag_werven',this.checked)"> Mag werven klokken</label><label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;cursor:pointer;color:#2a1f2a"><input type="checkbox" style="width:auto" ${m.mag_thuiswerken?"checked":""} onchange="upd('${m.id}','mag_thuiswerken',this.checked)"> Mag thuiswerken</label><label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;cursor:pointer;color:#2a1f2a"><input type="checkbox" style="width:auto" ${m.mag_tweede_start?"checked":""} onchange="upd('${m.id}','mag_tweede_start',this.checked)"> 2de startlocatie (thuis)</label></div>
