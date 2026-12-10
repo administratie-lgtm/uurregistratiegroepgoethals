@@ -107,7 +107,7 @@ async function load(){  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const gi
    ]);
  plaatsen = p.data || [];
  prof = q.data;
- const logoEl=document.getElementById("app-logo");if(logoEl&&prof?.bedrijf==="KG Bouwtechniek")logoEl.src="logo-kg.png";
+ const logoEl=document.getElementById("app-logo");if(logoEl){const b=(prof?.bedrijf||"").toLowerCase();if(b.includes("kg"))logoEl.src="logo-kg.png";else if(b.includes("givarco"))logoEl.src="logo-givarco.png";}
  aanvragen = v.data || [];
 
 
