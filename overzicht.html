@@ -292,7 +292,7 @@ function klokDetails(lijst) {
     document.getElementById("maand-keuze").value = new Date().toISOString().slice(0, 7);
     const [teamRes, plaatsRes] = await Promise.all([
       db.from("profiles").select("id, naam, bedrijf, rooster, verlofsaldo, overurensaldo, overuren_vanaf").order("naam"),
-      db.from("plaatsen").select("id, naam")
+      db.from("plaatsen").select("id, naam, type")
     ]);
     alleMensen = teamRes.data || [];
     (plaatsRes.data || []).forEach(p => { plaatsenMap[p.id] = p.naam + (p.type === "stal" ? " (Stal)" : p.type === "werf" ? " (Werf)" : ""); });
