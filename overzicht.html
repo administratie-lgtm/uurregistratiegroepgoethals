@@ -88,7 +88,7 @@ tr.feestdag td { border-color: #ffcdd2; }
  </div>
       <div style="position:relative; display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; font-size:11px; color:#555;"> 
     <span id="afdruktijd"></span>
-    <img src="logo.png" alt="Logo" style="position:absolute; left:50%; top:0px; transform:translateX(-50%); height:80px; z-index:-1; pointer-events:none;"> 
+    <img id="rapport-logo" src="logo.png" alt="Logo" style="position:absolute; left:50%; top:0px; transform:translateX(-50%); height:80px; z-index:-1; pointer-events:none;">
     <span>Maandoverzicht Uren</span> 
   </div> 
     <div class="kop">
@@ -322,6 +322,7 @@ function klokDetails(lijst) {
   document.getElementById("rapport-naam").textContent = persoon.naam || "-";
   document.getElementById("afdruktijd").textContent = new Date().toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" });
   document.getElementById("rapport-bedrijf").textContent = persoon.bedrijf ? "Bedrijf: " + persoon.bedrijf : "";
+  document.getElementById("rapport-logo").src = persoon.bedrijf === "KG Bouwtechniek" ? "logo-kg.png" : "logo.png";
   document.getElementById("rapport-periode").textContent =
     "01/" + String(mnd).padStart(2, "0") + "/" + jaar + " - " + aantalDagen + "/" + String(mnd).padStart(2, "0") + "/" + jaar;
 
@@ -624,7 +625,7 @@ async function printAlles() {
       <div class="pagina-einde">
         <div style="position:relative; display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; font-size:11px; color:#555;">
           <span>${afdrukTijd}</span>
-          <img src="logo.png" alt="Logo" style="position:absolute; left:50%; top:0px; transform:translateX(-50%); height:80px; z-index:-1; pointer-events:none;">
+          <img src="${persoon.bedrijf === "KG Bouwtechniek" ? "logo-kg.png" : "logo.png"}" alt="Logo" style="position:absolute; left:50%; top:0px; transform:translateX(-50%); height:80px; z-index:-1; pointer-events:none;">
           <span>Maandoverzicht Uren</span>
         </div>
         <div class="kop" style="display:flex; justify-content:space-between; align-items:flex-end;">
