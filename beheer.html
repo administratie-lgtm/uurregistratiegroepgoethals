@@ -106,7 +106,7 @@ function render(){const mij=mensen.find(m=>m.id===me.id);
 $("app").innerHTML=`
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
 <button type="button" class="${tab==="medewerkers"?"":"s"}" onclick="tab='medewerkers';render()">👥 Medewerkers (${mensen.length})</button>
-<button type="button" class="${tab==="stallen"?"":"s"}" onclick="tab='stallen';render()">🐄 Stallen &amp; Startlocaties (${stallen.length})</button>
+<button type="button" class="${tab==="stallen"?"":"s"}" onclick="tab='stallen';render()">🐷 Stallen &amp; Startlocaties (${stallen.length})</button>
 <button type="button" class="${tab==="werven"?"":"s"}" onclick="tab='werven';render()">🏗️ Werven (${werven.length})</button>
 <button type="button" class="${tab==="tablets"?"":"s"}" onclick="tab='tablets';render()">📱 Tablets (${kiosken.length})</button>
 </div>
