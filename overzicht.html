@@ -224,7 +224,7 @@ function groepeerPerWerkdag(regels, jaar, mnd) {
   function bouwDagBlokken(lijst) {
   const blokken = [];
   let dagStart = null, sub = null;
-  const sluit = (b, eind) => blokken.push({ start: b, eind, plaatsId: b.plaats_id });
+  const sluit = (b, eind) => blokken.push({ start: b, eind, plaatsId: b.plaats_id, notitie: b.notitie || (eind && eind.notitie) || "" });
 
   for (const x of [...lijst].sort((a, b) => a.dt - b.dt)) {
     if (x.type === "dag_start") {
@@ -236,11 +236,11 @@ function groepeerPerWerkdag(regels, jaar, mnd) {
     } else if (x.type === "werf_af") {
       if (sub || dagStart) sluit(sub || dagStart, x);
       sub = null;
-      if (dagStart) dagStart = { ...x, plaats_id: dagStart.plaats_id };
+      if (dagStart) dagStart = { ...x, plaats_id: dagStart.plaats_id, notitie: dagStart.notitie };
     } else if (x.type === "dag_einde") {
-      if (sub) { sluit(sub, x); sub = null; if (dagStart) dagStart = { ...x, plaats_id: dagStart.plaats_id }; }
+      if (sub) { sluit(sub, x); sub = null; if (dagStart) dagStart = { ...x, plaats_id: dagStart.plaats_id, notitie: dagStart.notitie }; }
       else if (dagStart) { if ((x.dt - dagStart.dt) >= 60000 || !blokken.length) sluit(dagStart, x); dagStart = null; }
-      else blokken.push({ start: null, eind: x, plaatsId: x.plaats_id });
+      else blokken.push({ start: null, eind: x, plaatsId: x.plaats_id, notitie: x.notitie || "" });
     }
   }
   if (sub || dagStart) sluit(sub || dagStart, null);
@@ -251,7 +251,7 @@ function klokDetails(lijst) {
   const t = x => x.dt.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) + (x.volgendeDag ? " (+1)" : "");
   const locL = [], inL = [], uitL = [], duurL = [], pauzeL = [];
   for (const b of bouwDagBlokken(lijst)) {
-    locL.push(plaatsenMap[b.plaatsId] || "-");
+    locL.push(plaatsenMap[b.plaatsId] || b.notitie || "-");
     inL.push(b.start ? t(b.start) : "Vergeten");
     uitL.push(b.eind ? t(b.eind) : "Bezig / vergeten");
     duurL.push(b.start && b.eind && b.eind.dt > b.start.dt ? formatMinuten((b.eind.dt - b.start.dt) / 60000) : "--");
@@ -334,7 +334,7 @@ function klokDetails(lijst) {
   const eindDatum = new Date(jaar, mnd, 2).toISOString();
 
    const [{ data: regels }, { data: afwLijst }, { data: eersteReg }] = await Promise.all([
-    db.from("registraties").select("id, tijd, type, plaats_id").eq("user_id", userId).gte("tijd", startDatum).lt("tijd", eindDatum).order("tijd", { ascending: true }),
+    db.from("registraties").select("id, tijd, type, plaats_id, notitie").eq("user_id", userId).gte("tijd", startDatum).lt("tijd", eindDatum).order("tijd", { ascending: true }),
     db.from("afwezigheden").select("*").eq("user_id", userId).gte("datum", haalVanafIso).lte("datum", maandEindIso),
     db.from("registraties").select("tijd").eq("user_id", userId).order("tijd", { ascending: true }).limit(1)
   ]);
