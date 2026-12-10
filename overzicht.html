@@ -295,7 +295,7 @@ function klokDetails(lijst) {
       db.from("plaatsen").select("id, naam")
     ]);
     alleMensen = teamRes.data || [];
-    (plaatsRes.data || []).forEach(p => { plaatsenMap[p.id] = p.naam; });
+    (plaatsRes.data || []).forEach(p => { plaatsenMap[p.id] = p.naam + (p.type === "stal" ? " (Stal)" : p.type === "werf" ? " (Werf)" : ""); });
     const bedrijven = [...new Set(alleMensen.map(m => m.bedrijf).filter(Boolean))].sort();
     const bedrSelect = document.getElementById("bedrijf-keuze");
     bedrSelect.innerHTML = `<option value="ALLE">Alle bedrijven (${alleMensen.length})</option>` +

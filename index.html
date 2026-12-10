@@ -36,7 +36,7 @@ const SUPABASE_URL="https://aalyfgtulrlmpkegkzub.supabase.co", SUPABASE_KEY="sb_
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const V_TYPE={verlof:"Verlof (betaald)",vervangfeestdag:"Vervangfeestdag",recup:"Inhaalrust (recup)",ziekte:"Ziektemelding"};
-const T={dag_start:"Werkdag gestart",dag_einde:"Werkdag afgesloten",werf_aan:"Aangekomen op werf",werf_af:"Vertrokken van werf",pauze_start:"Pauze gestart",pauze_einde:"Pauze beëindigd"};
+const T={dag_start:"Werkdag gestart",dag_einde:"Werkdag afgesloten",werf_aan:"Aangekomen op werf",werf_af:"Vertrokken van werf",stal_aan:"Aangekomen op stal",stal_af:"Vertrokken van stal",pauze_start:"Pauze gestart",pauze_einde:"Pauze beëindigd"};
 let me,prof,plaatsen=[],regs=[],aanvragen=[],msg=null,vMsg=null,sel=null,wisselSel=null,tab="klok";
 const hm=d=>new Date(d).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"}), dur=m=>Math.floor(m/60)+"u "+String(Math.round(m%60)).padStart(2,"0")+"m";
 let recupMinuten = 0;
@@ -272,7 +272,7 @@ function render(){
   const s=!st.day?"Dag nog niet gestart":ended?"Werkdag afgesloten":st.p?"Pauze bezig":st.w?(opStal?"Op stal: ":"Op werf: ")+esc(pn(st.w.id)):thuisBezig?"Thuiswerk":(startReg?.plaats_id?esc(pn(startReg.plaats_id)):"Aan het werk");
   $("app").innerHTML=`${nav}<div class="card"><div class="mu">${s}</div><div class="big">${dur(c.net)}</div><div class="mu">netto vandaag · op werven ${dur(c.wk)} · rijtijd/overig ${dur(c.rij)}</div>${b}
   ${msg?`<div class="msg ${msg.c}">${esc(msg.t)}</div>`:""}${c.bump?`<div class="msg warn">Pauze aangevuld tot 30 min (minimum bij meer dan 6 uur werk).</div>`:""}</div>
-  <div class="card"><b>Vandaag</b>${regs.map(r=>`<div class="row"><b>${T[r.type]}</b> <span class="mu">${hm(r.tijd)}</span><div class="mu">${r.plaats_id?esc(pn(r.plaats_id))+"<br>":""}📍 ${esc(r.adres||r.lat+", "+r.lng)}</div></div>`).join("")||'<div class="mu">Nog geen registraties.</div>'}</div>
+  <div class="card"><b>Vandaag</b>${regs.map(r=>`<div class="row"><b>${T[(r.type==="werf_aan"||r.type==="werf_af")&&plaatsen.find(p=>p.id===r.plaats_id)?.type==="stal"?(r.type==="werf_aan"?"stal_aan":"stal_af"):r.type]}</b> <span class="mu">${hm(r.tijd)}</span><div class="mu">${r.plaats_id?esc(pn(r.plaats_id))+"<br>":""}📍 ${esc(r.adres||r.lat+", "+r.lng)}</div></div>`).join("")||'<div class="mu">Nog geen registraties.</div>'}</div>
   <button class="sec" onclick="db.auth.signOut().then(login)">Afmelden</button>`;
 }
 setInterval(()=>me&&tab==="klok"&&render(),60000);init();
