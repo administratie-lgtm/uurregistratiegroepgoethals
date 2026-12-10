@@ -154,12 +154,12 @@ ${tab==="tablets"?`
     }).join("") || '<div style="color:#666;font-size:13px">Nog geen tablets aangemaakt.</div>'}
   </div>
 </div>
-<div class="card"><h3 style="margin-top:0">Werven &amp; locaties beheren (${plaatsen.length})</h3>
+`:""}${tab==="stallen"||tab==="werven"?`<div class="card"><h3 style="margin-top:0">${tab==="werven"?"Werven beheren ("+werven.length+")":"Stallen &amp; Startlocaties beheren ("+stallen.length+")"}</h3>
   <div class="r-box" style="margin-bottom:12px">
     <div style="font-weight:600;margin-bottom:8px;font-size:14px">Nieuwe werf of locatie toevoegen</div>
     <div class="g">
       <div><label>Naam werf / locatie *</label><input id="p_naam" placeholder="bv. Werf Brugge - Kaaistraat"></div>
-      <div><label>Type</label><select id="p_type"><option value="werf">Werf</option><option value="stal">Stal</option><option value="start">Startlocatie (Kantoor)</option></select></div>
+      <div><label>Type</label><select id="p_type"><option value="werf" ${tab==="werven"?"selected":""}>Werf</option><option value="stal" ${tab==="stallen"?"selected":""}>Stal</option><option value="start">Startlocatie (Kantoor)</option></select></div>
       <div style="grid-column:span 2"><label>Adres (straat + nummer, gemeente)</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="p_adres" style="flex:1;min-width:220px" placeholder="bv. Kaaistraat 12, 8000 Brugge"><button type="button" class="s" onclick="zoekGpsNieuw()">Zoek GPS op adres</button></div></div>
       <div><label>Breedtegraad (lat) *</label><input id="p_lat" type="number" step="any" placeholder="bv. 51.2093" oninput="updateKaartLink()"></div>
       <div><label>Lengtegraad (lng) *</label><input id="p_lng" type="number" step="any" placeholder="bv. 3.2247" oninput="updateKaartLink()"></div>
@@ -167,7 +167,7 @@ ${tab==="tablets"?`
       <div style="display:flex;align-items:flex-end;gap:8px"><button type="button" onclick="voegPlaatsToe()">Toevoegen</button><span id="p_kaart_link" class="mu"></span></div>
     </div>
   </div>
-  ${plaatsen.map(pl=>`<div class="r-box">
+  ${(tab==="werven"?werven:stallen).map(pl=>`<div class="r-box">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
       <div><b>${esc(pl.naam)}</b> <span class="tag ${pl.actief===false?"u":""}">${pl.type==="werf"?"Werf":pl.type==="stal"?"Stal":"Startlocatie"} · ${pl.actief===false?"Uitgeschakeld":"Actief"}</span></div>
       <div>
