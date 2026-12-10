@@ -27,7 +27,7 @@ const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY), $=id=>document.getEle
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const DAGEN=["ma","di","wo","do","vr","za","zo"],DAG_LABEL={ma:"Ma",di:"Di",wo:"Wo",do:"Do",vr:"Vr",za:"Za",zo:"Zo"};
 const STD_WEEK={ma:8,di:8,wo:8,do:8,vr:6,za:0,zo:0};
-let me,mensen=[],plaatsen=[],msg=null;
+let me,mensen=[],plaatsen=[],msg=null,tab="medewerkers";
 let nRooster={startdatum:new Date().toISOString().split("T").at(0),weken:[{...STD_WEEK}]};
 function zetNieuwCyclusLengte(n){
   const a=parseInt(n,10)||1;
@@ -102,7 +102,16 @@ const klokNaarUren=v=>{const t=String(v||"").trim().replace(",",".");if(!t)retur
 function render(){const mij=mensen.find(m=>m.id===me.id);
  if(!mij||mij.rol!=="admin"){$("app").innerHTML=`<div class="card">Enkel beheerders hebben toegang tot deze pagina.<br><button onclick="db.auth.signOut().then(login)">Afmelden</button></div>`;return}
  const P=plaatsen.filter(p=>p.type!=="werf"&&p.actief!==false).map(p=>[p.id,p.naam]),M=mensen.filter(m=>m.rol!=="medewerker").map(m=>[m.id,m.naam]);
- $("app").innerHTML=`${msg?`<div class="msg ${msg.c}">${esc(msg.t)}</div>`:""}
+ const werven=plaatsen.filter(p=>p.type==="werf"),stallen=plaatsen.filter(p=>p.type!=="werf");
+$("app").innerHTML=`
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+<button type="button" class="${tab==="medewerkers"?"":"s"}" onclick="tab='medewerkers';render()">👥 Medewerkers (${mensen.length})</button>
+<button type="button" class="${tab==="stallen"?"":"s"}" onclick="tab='stallen';render()">🐄 Stallen &amp; Startlocaties (${stallen.length})</button>
+<button type="button" class="${tab==="werven"?"":"s"}" onclick="tab='werven';render()">🏗️ Werven (${werven.length})</button>
+<button type="button" class="${tab==="tablets"?"":"s"}" onclick="tab='tablets';render()">📱 Tablets (${kiosken.length})</button>
+</div>
+${msg?`<div class="msg ${msg.c}">${esc(msg.t)}</div>`:""}
+${tab==="medewerkers"?`
  <div class="card"><h3 style="margin-top:0">Nieuwe medewerker</h3><div class="g">
  <div><label>Naam</label><input id="n_naam"></div>
  <div><label>E-mail (leeg laten = enkel tablet)</label><input id="n_em" type="email"></div>
@@ -113,6 +122,8 @@ function render(){const mij=mensen.find(m=>m.id===me.id);
  <div><label>Pincode (optioneel)</label><input id="n_pin" inputmode="numeric" maxlength="6"></div></div>
  <div id="n-rooster-box" class="r-box"></div>
  <button onclick="voegToe()">Toevoegen</button><div class="mu">Met e-mail: de medewerker krijgt een link en kiest zelf een wachtwoord.</div></div>
+`:""}
+${tab==="tablets"?`
  <div class="card">
   <h3>Tablets / Kiosken beheren</h3>
   <div class="g">
@@ -203,8 +214,9 @@ function render(){const mij=mensen.find(m=>m.id===me.id);
  <div style="margin-top:8px"><button class="s" onclick="hernoem('${m.id}')">Naam wijzigen</button><button class="s" onclick="pin('${m.id}')">Pincode</button><button class="s" onclick="badge('${m.id}')">Nieuwe badge</button><button class="s" onclick="openRooster('${m.id}')">Uurrooster</button>
  ${gl?`<button class="s" onclick="mailToevoegen('${m.id}')">E-mail toevoegen</button>`:`<button class="s" onclick="mailToevoegen('${m.id}')">E-mail wijzigen</button><button class="s" onclick="mailOpnieuw('${m.id}')">Wachtwoordmail opnieuw</button><button class="s" onclick="link('${m.id}')">Link kopiëren</button><button class="s" onclick="welkomstMail('${m.id}','${esc(m.email)}','${esc(m.naam)}')">Welkomstmail + link</button>`}
  ${zelf?"":m.badge_actief?`<button class="s d" onclick="actief('${m.id}',false)">Uitschakelen</button>`:`<button class="s" onclick="actief('${m.id}',true)">Inschakelen</button>`}</div></div>`}).join("")}
- <button class="s" onclick="db.auth.signOut().then(login)">Afmelden</button>`;
-tekenNieuwRooster();}
+ `:""}
+<button class="s" onclick="db.auth.signOut().then(login)">Afmelden</button>`;
+if(tab==="medewerkers")tekenNieuwRooster();}
 function roosterTekst(r){if(!r||!Array.isArray(r.weken)||!r.weken.length)return "Standaard (38u: Ma 8 · Di 8 · Wo 8 · Do 8 · Vr 6)";const w1=r.weken[0];const dagen=DAGEN.filter(d=>Number(w1[d])>0).map(d=>`${DAG_LABEL[d]} ${w1[d]}`).join(" · ");const gem=(r.weken.reduce((s,w)=>s+DAGEN.reduce((ws,d)=>ws+(Number(w[d])||0),0),0)/r.weken.length).toFixed(2).replace(".00","");return `${r.weken.length}w (${gem}u/w): ${dagen||"0u"}`;}
 let rUser=null,rData=null;
 function openRooster(id){
