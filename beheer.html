@@ -158,7 +158,7 @@ function render(){const mij=mensen.find(m=>m.id===me.id);
   </div>
   ${plaatsen.map(pl=>`<div class="r-box">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-      <div><b>${esc(pl.naam)}</b> <span class="tag ${pl.actief===false?"u":""}">${pl.type==="werf"?"Werf":"Startlocatie"} · ${pl.actief===false?"Uitgeschakeld":"Actief"}</span></div>
+      <div><b>${esc(pl.naam)}</b> <span class="tag ${pl.actief===false?"u":""}">${pl.type==="werf"?"Werf":pl.type==="stal"?"Stal":"Startlocatie"} · ${pl.actief===false?"Uitgeschakeld":"Actief"}</span></div>
       <div>
         <a class="mu" style="margin-right:8px" target="_blank" href="https://www${String.fromCharCode(46)}google${String.fromCharCode(46)}com/maps?q=${pl.lat},${pl.lng}">📍 Kaart</a>
         <button type="button" class="s" onclick="togglePlaatsActief('${pl.id}',${pl.actief===false})">${pl.actief===false?"Activeren":"Uitschakelen"}</button>
@@ -170,6 +170,7 @@ function render(){const mij=mensen.find(m=>m.id===me.id);
       <div><label>Breedtegraad (lat)</label><input type="number" step="any" value="${pl.lat??""}" onchange="updPlaats('${pl.id}','lat',parseFloat(this.value))"></div>
       <div><label>Lengtegraad (lng)</label><input type="number" step="any" value="${pl.lng??""}" onchange="updPlaats('${pl.id}','lng',parseFloat(this.value))"></div>
       <div><label>Straal (m)</label><input type="number" min="20" max="5000" value="${pl.straal_m??100}" onchange="updPlaats('${pl.id}','straal_m',parseInt(this.value)||100)"></div>
+      <div><label>Type</label><select onchange="updPlaats('${pl.id}','type',this.value)"><option value="werf" ${pl.type==="werf"?"selected":""}>Werf</option><option value="stal" ${pl.type==="stal"?"selected":""}>Stal</option><option value="start" ${pl.type!=="werf"&&pl.type!=="stal"?"selected":""}>Startlocatie</option></select></div>
     </div>
   </div>`).join("")}
 </div>
