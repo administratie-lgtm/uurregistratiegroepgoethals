@@ -37,7 +37,7 @@ const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const V_TYPE={verlof:"Verlof (betaald)",vervangfeestdag:"Vervangfeestdag",recup:"Inhaalrust (recup)",ziekte:"Ziektemelding"};
 const T={dag_start:"Werkdag gestart",dag_einde:"Werkdag afgesloten",werf_aan:"Aangekomen op werf",werf_af:"Vertrokken van werf",stal_aan:"Aangekomen op stal",stal_af:"Vertrokken van stal",pauze_start:"Pauze gestart",pauze_einde:"Pauze beëindigd"};
-let me,prof,plaatsen=[],regs=[],aanvragen=[],msg=null,vMsg=null,sel=null,wisselSel=null,tab="klok";
+let me,prof,plaatsen=[],regs=[],aanvragen=[],msg=null,vMsg=null,sel=null,wisselSel=null,vergetenOpen=false,tab="klok";
 const hm=d=>new Date(d).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"}), dur=m=>Math.floor(m/60)+"u "+String(Math.round(m%60)).padStart(2,"0")+"m";
 let recupMinuten = 0;
 function belFeestdagen(jaar){
@@ -166,6 +166,50 @@ async function klok(type,plaats){msg={c:"warn",t:"Locatie bepalen…"};render();
   const locTxt=notitie?(isThuis?" – Thuiswerk":" – Thuis"):(pl&&plaatsen.find(x=>x.id===pl)?" – "+plaatsen.find(x=>x.id===pl).naam:"");
   msg={c:"ok",t:"Geregistreerd om "+hm(Date.now())+locTxt+(a?" · "+a:"")}}
   catch(e){msg={c:"bad",t:e.message}}await load();render()}
+async function vergetenUitklokken(){
+  const datum=$("vg_datum")?.value;
+  const uur=$("vg_uur")?.value;
+  const opm=($("vg_opm")?.value||"").trim();
+  if(!datum||!uur)return alert("Vul zowel de datum als het einduur in.");
+  if(!opm)return alert("Vul een korte opmerking in (bv. Vergeten uitklokken om 17u04).");
+
+  const tijdIso=new Date(`${datum}T${uur}:00`).toISOString();
+  const st=state();
+  if(!st.day||st.day.e!==null)return alert("Er staat momenteel geen open dienst om af te sluiten.");
+
+  msg={c:"warn",t:"Dienst afsluiten en melden aan HR..."};render();
+
+  const rijen=[];
+  // Als de medewerker ook nog op een werf of stal ingeklokt stond, sluiten we die eerst mee af
+  if(st.w){
+    rijen.push({user_id:me.id,type:"werf_af",plaats_id:st.w.id,tijd:tijdIso,notitie:"Vergeten uitklokken: "+opm});
+  }
+  rijen.push({user_id:me.id,type:"dag_einde",plaats_id:null,tijd:tijdIso,notitie:"Vergeten uitklokken: "+opm});
+
+  const{error}=await db.from("registraties").insert(rijen);
+  if(error){
+    msg={c:"bad",t:"Opslaan mislukt: "+error.message};
+    return render();
+  }
+
+  // Stuur e-mail naar HR/manager via de bestaande mailfunctie
+  const fmtDatum=datum.split("-").reverse().join("/");
+  await db.functions.invoke("meld-aanvraag",{
+    body:{
+      type:"vergeten_klokken",
+      start_datum:datum,
+      eind_datum:datum,
+      uren_per_dag:null,
+      reden:`Vergeten uitklokken op ${fmtDatum} om ${uur} – Opmerking: ${opm}`,
+      attest_pad:null
+    }
+  });
+
+  vergetenOpen=false;
+  msg={c:"ok",t:`Dienst afgesloten op ${fmtDatum} om ${uur} en gemeld aan HR.`};
+  await load();
+  render();
+}
 const btn=(t,a,c="")=>`<button class="${c}" onclick="${a}">${t}</button>`;
 async function wisselWerf(oudeId, nieuweId){
   if(!nieuweId || oudeId===nieuweId) return;
@@ -268,7 +312,22 @@ function render(){
       }
       b+=btn("Pauze starten","klok('pauze_start')","sec");
     }
+const startDt=actiefStart?new Date(actiefStart.tijd):new Date();
+const defDatum=`${startDt.getFullYear()}-${String(startDt.getMonth()+1).padStart(2,"0")}-${String(startDt.getDate()).padStart(2,"0")}`;
+b+=`<button type="button" class="sec" style="font-size:13px;padding:10px" onclick="vergetenOpen=!vergetenOpen;render()">⚠️ Vergeten uitklokken / Tijd corrigeren</button>`;
+if(vergetenOpen){
+  b+=`<div style="margin-top:10px;padding:12px;background:#fdf7fd;border:1px dashed #c800c8;border-radius:10px">
+    <div style="font-weight:600;font-size:14px;color:#a000a0;margin-bottom:6px">Dienst alsnog afsluiten + melden aan HR</div>
+    <label class="mu">Datum waarop je stopte</label>
+    <input id="vg_datum" type="date" value="${defDatum}">
+    <label class="mu">Uur waarop je stopte</label>
+    <input id="vg_uur" type="time" value="17:00">
+    <label class="mu">Opmerking voor HR *</label>
+    <input id="vg_opm" placeholder="Bv. Vergeten uitklokken om 17u04">
+    <button type="button" onclick="vergetenUitklokken()">Afsluiten &amp; versturen naar HR</button>
+  </div>`;
   }
+}
   else b=btn("Opnieuw starten (nieuwe dienst)","klok('dag_start','auto')")+thuisKnop;
   const startReg=actiefStart;
   const s=!st.day?"Dag nog niet gestart":ended?"Werkdag afgesloten":st.p?"Pauze bezig":st.w?(opStal?"Op stal: ":"Op werf: ")+esc(pn(st.w.id)):thuisBezig?"Thuiswerk":(startReg?.plaats_id?esc(pn(startReg.plaats_id)):"Aan het werk");
