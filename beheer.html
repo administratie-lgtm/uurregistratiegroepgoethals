@@ -364,5 +364,45 @@ async function zoekThuisGps(uid){
     alert("Fout bij opzoeken adres: "+e.message);
   }
 }
+function printLocaties(welke){
+  const werven=plaatsen.filter(p=>p.type==="werf");
+  const stallen=plaatsen.filter(p=>p.type!=="werf");
+  const lijst=welke==="werven"?werven:welke==="stallen"?stallen:plaatsen;
+  const titel=welke==="werven"?"Overzicht Werven":welke==="stallen"?"Overzicht Stallen & Startlocaties":"Overzicht Alle Locaties (Stallen, Startlocaties & Werven)";
+  const datum=new Date().toLocaleDateString("nl-BE");
+  const rijen=lijst.map((pl,i)=>`
+    <tr style="${pl.actief===false?"color:#888;text-decoration:line-through":""}">
+      <td>${i+1}</td>
+      <td><b>${esc(pl.naam)}</b></td>
+      <td>${pl.type==="werf"?"Werf":pl.type==="stal"?"Stal":"Startlocatie"}</td>
+      <td>${esc(pl.adres||"-")}</td>
+      <td>${pl.lat??""}, ${pl.lng??""}</td>
+      <td>${pl.straal_m??100} m</td>
+      <td>${pl.actief===false?"Uitgeschakeld":"Actief"}</td>
+    </tr>`).join("");
+
+  const w=window.open("","_blank");
+  if(!w)return alert("Sta pop-ups toe om de lijst af te drukken.");
+  w.document.write(`<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><title>${titel}</title>
+    <style>
+      body{font:13px/1.4 system-ui,sans-serif;color:#222;margin:20px}
+      h2{margin:0 0 4px}
+      .sub{color:#666;font-size:12px;margin-bottom:14px}
+      table{width:100%;border-collapse:collapse}
+      th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}
+      th{background:#f4eef4;font-weight:600}
+      tr:nth-child(even){background:#fafafa}
+      @media print{body{margin:0}}
+    </style></head><body>
+    <h2>Groep Goethals – ${titel} (${lijst.length})</h2>
+    <div class="sub">Afgedrukt op ${datum}</div>
+    <table>
+      <thead><tr><th>#</th><th>Naam</th><th>Type</th><th>Adres</th><th>GPS (lat, lng)</th><th>Straal</th><th>Status</th></tr></thead>
+      <tbody>${rijen}</tbody>
+    </table>
+    <script>window.onload=()=>window.print();<\/script>
+    </body></html>`);
+  w.document.close();
+}
 init();
 </script></body></html>
