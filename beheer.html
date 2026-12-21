@@ -154,7 +154,7 @@ ${tab==="tablets"?`
     }).join("") || '<div style="color:#666;font-size:13px">Nog geen tablets aangemaakt.</div>'}
   </div>
 </div>
-`:""}${tab==="stallen"||tab==="werven"?`<div class="card"><h3 style="margin-top:0">${tab==="werven"?"Werven beheren ("+werven.length+")":"Stallen &amp; Startlocaties beheren ("+stallen.length+")"}</h3>
+`:""}${tab==="stallen"||tab==="werven"?`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">${tab==="werven"?"Werven beheren ("+werven.length+")":"Stallen &amp; Startlocaties beheren ("+stallen.length+")"}</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="s" onclick="printLocaties('${tab}')">🖨️ Deze lijst afdrukken</button><button type="button" class="s" onclick="printLocaties('alle')">🖨️ Alle locaties afdrukken</button></div></div>
   <div class="r-box" style="margin-bottom:12px">
     <div style="font-weight:600;margin-bottom:8px;font-size:14px">Nieuwe werf of locatie toevoegen</div>
     <div class="g">
