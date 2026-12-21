@@ -381,28 +381,32 @@ function printLocaties(welke){
       <td>${pl.actief===false?"Uitgeschakeld":"Actief"}</td>
     </tr>`).join("");
 
-  const w=window.open("","_blank");
-  if(!w)return alert("Sta pop-ups toe om de lijst af te drukken.");
-  w.document.write(`<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><title>${titel}</title>
+  let zone=document.getElementById("print-zone");
+  if(zone)zone.remove();
+  zone=document.createElement("div");
+  zone.id="print-zone";
+  zone.innerHTML=`
     <style>
-      body{font:13px/1.4 system-ui,sans-serif;color:#222;margin:20px}
-      h2{margin:0 0 4px}
-      .sub{color:#666;font-size:12px;margin-bottom:14px}
-      table{width:100%;border-collapse:collapse}
-      th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}
-      th{background:#f4eef4;font-weight:600}
-      tr:nth-child(even){background:#fafafa}
-      @media print{body{margin:0}}
-    </style></head><body>
-    <h2>Groep Goethals – ${titel} (${lijst.length})</h2>
+      @media screen { #print-zone { display:none; } }
+      @media print {
+        body > *:not(#print-zone) { display:none !important; }
+        #print-zone { display:block !important; font:13px/1.4 system-ui,sans-serif; color:#222; }
+        #print-zone h2 { margin:0 0 4px; }
+        #print-zone .sub { color:#666; font-size:12px; margin-bottom:14px; }
+        #print-zone table { width:100%; border-collapse:collapse; }
+        #print-zone th, #print-zone td { border:1px solid #ccc; padding:6px 8px; text-align:left; vertical-align:top; }
+        #print-zone th { background:#f4eef4; font-weight:600; }
+        #print-zone tr:nth-child(even) { background:#fafafa; }
+      }
+    </style>
+    <h2>Groep Goethals - ${titel} (${lijst.length})</h2>
     <div class="sub">Afgedrukt op ${datum}</div>
     <table>
       <thead><tr><th>#</th><th>Naam</th><th>Type</th><th>Adres</th><th>GPS (lat, lng)</th><th>Straal</th><th>Status</th></tr></thead>
       <tbody>${rijen}</tbody>
-    </table>
-    <script>window.onload=()=>window.print();<\/script>
-    </body></html>`);
-  w.document.close();
+    </table>`;
+  document.body.appendChild(zone);
+  window.print();
 }
 init();
 </script></body></html>
