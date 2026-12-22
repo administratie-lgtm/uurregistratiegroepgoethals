@@ -1,0 +1,23 @@
+{
+  "name": "KG Bouwtechniek Uurregistratie",
+  "short_name": "KG Uren",
+  "start_url": "./index.html?kg",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0b57d0",
+  "icons": [
+    {
+      "src": "./logo-kg.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./logo-kg.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
