@@ -112,7 +112,7 @@ $("app").innerHTML=`
 </div>
 ${msg?`<div class="msg ${msg.c}">${esc(msg.t)}</div>`:""}
 ${tab==="medewerkers"?`
- <div class="card"><h3 style="margin-top:0">Nieuwe medewerker</h3><div class="g">
+ <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">Nieuwe medewerker</h3><button type="button" class="s" onclick="jaarwisselVerlof()">🗓️ Jaarwissel verlof</button></div><div class="g">
  <div><label>Naam</label><input id="n_naam"></div>
  <div><label>E-mail (leeg laten = enkel tablet)</label><input id="n_em" type="email"></div>
  <div><label>Rol</label><select id="n_rol">${opt([["medewerker","Medewerker"],["manager","Manager"],["admin","Admin"]],"medewerker")}</select></div>
@@ -380,7 +380,6 @@ function printLocaties(welke){
       <td>${pl.straal_m??100} m</td>
       <td>${pl.actief===false?"Uitgeschakeld":"Actief"}</td>
     </tr>`).join("");
-
   let zone=document.getElementById("print-zone");
   if(zone)zone.remove();
   zone=document.createElement("div");
@@ -407,6 +406,72 @@ function printLocaties(welke){
     </table>`;
   document.body.appendChild(zone);
   window.print();
+}
+function jaarwisselVerlof(){
+  const jaar=new Date().getFullYear();
+  const actief=mensen.filter(p=>p.badge_actief!==false);
+  if(!actief.length)return alert("Geen actieve medewerkers gevonden.");
+  const rijen=actief.map(p=>{
+    const r=p.rooster;
+    let weekUren=0;
+    if(r && Array.isArray(r.weken) && r.weken.length){
+      const totWeken=r.weken.reduce((som,w)=>
+        som+(Number(w.ma)||0)+(Number(w.di)||0)+(Number(w.wo)||0)+(Number(w.do)||0)+(Number(w.vr)||0)+(Number(w.za)||0)+(Number(w.zo)||0)
+      ,0);
+      weekUren=totWeken/r.weken.length;
+    }
+    const urenPerDag=weekUren/5;
+    const startUren=Math.round(weekUren*4*10000)/10000;
+    const u=Math.floor(startUren), m=Math.round((startUren-u)*60);
+    const fmt=`${u}:${String(m).padStart(2,"0")}`;
+    return `
+      <tr>
+        <td style="padding:6px;border-bottom:1px solid #eee"><b>${esc(p.naam)}</b><br><span style="font-size:12px;color:#666">${weekUren}u/week</span></td>
+        <td style="padding:6px;border-bottom:1px solid #eee;width:95px">
+          <input type="number" step="0.5" min="0" max="40" value="20"
+            style="width:75px;padding:4px"
+            oninput="const d=parseFloat(this.value)||0;const tot=d*${urenPerDag};const uu=Math.floor(tot),mm=Math.round((tot-uu)*60);document.getElementById('jw_u_${p.id}').value=uu+':'+String(mm).padStart(2,'0');">
+        </td>
+        <td style="padding:6px;border-bottom:1px solid #eee;width:105px">
+          <input id="jw_u_${p.id}" data-uid="${p.id}" type="text" value="${fmt}" style="width:85px;padding:4px">
+        </td>
+      </tr>`;
+  }).join("");
+  let modal=document.getElementById("jw-modal");
+  if(modal)modal.remove();
+  modal=document.createElement("div");
+  modal.id="jw-modal";
+  modal.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px";
+  modal.innerHTML=`
+    <div style="background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.2)">
+      <h3 style="margin:0 0 6px;color:#a000a0">🗓️ Jaarwissel verlof ${jaar}</h3>
+      <p style="font-size:13px;color:#555;margin:0 0 12px">Het oude verlofsaldo vervalt. Pas hieronder eventueel het aantal <b>dagen</b> (bv. 10 i.p.v. 20) of rechtstreeks de <b>uren (uu:mm)</b> aan vóór je opslaat:</p>
+      <table style="width:100%;border-collapse:collapse;font-size:14px">
+        <thead><tr style="text-align:left;background:#f8f4f8"><th style="padding:6px">Medewerker</th><th style="padding:6px">Dagen</th><th style="padding:6px">Verlof (uu:mm)</th></tr></thead>
+        <tbody>${rijen}</tbody>
+      </table>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+        <button type="button" class="s" onclick="document.getElementById('jw-modal').remove()">Annuleren</button>
+        <button type="button" onclick="opslaanJaarwissel()">Opslaan voor iedereen</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+}
+async function opslaanJaarwissel(){
+  const velden=[...document.querySelectorAll("#jw-modal input[data-uid]")];
+  for(const inp of velden){
+    const uid=inp.dataset.uid;
+    const val=inp.value.trim();
+    const delen=val.split(":");
+    const dec=delen.length===2?(Number(delen[0])||0)+((Number(delen[1])||0)/60):(Number(val.replace(",","."))||0);
+    const nieuwSaldo=Math.round(dec*10000)/10000;
+    const{error}=await db.from("profiles").update({verlofsaldo:nieuwSaldo}).eq("id",uid);
+    if(error)return alert("Fout bij opslaan: "+error.message);
+  }
+  document.getElementById("jw-modal")?.remove();
+  alert(`Verlofsaldo voor ${velden.length} medewerkers succesvol ingesteld!`);
+  await load();
+  render();
 }
 init();
 </script></body></html>
