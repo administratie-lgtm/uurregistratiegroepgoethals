@@ -145,7 +145,8 @@ async function activeerPush(){
   if(!("Notification" in window)||!("serviceWorker" in navigator))return alert("Push-meldingen worden op dit toestel/browser niet ondersteund.");
   const perm=await Notification.requestPermission();
   if(perm!=="granted")return alert("Toestemming voor meldingen is geweigerd.");
-  const reg=await navigator.serviceWorker.ready;
+  const reg=await navigator.serviceWorker.register("sw.js");
+  await navigator.serviceWorker.ready;
   // Plak hieronder jouw VAPID_PUBLIC_KEY uit Supabase -> Edge Functions -> Secrets
   const vapidPublicKey="BD_MOG0Di2BVDOivh-Jc17XhcLSp1aWDsVoOORtRC8zUom_nPZREpG9t7GabcJYdbmmhjSAHzHqyakjZW5Ah6-k";
   const pad="=".repeat((4-vapidPublicKey.length%4)%4);
