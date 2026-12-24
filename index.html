@@ -275,22 +275,23 @@ async function vraagVerlofAan(){
 }
 async function annuleerAanvraag(id){
   if(!confirm("Aanvraag intrekken?"))return;
-  const a=aanvragen.find(x=>x.id===id);
+  const a=aanvragen.find(x=>String(x.id)===String(id));
   const{error}=await db.from("verlofaanvragen").delete().eq("id",id);
-  if(!error&&a){
-    const soortTxt=a.type==="verlof"?"Verlof":a.type==="vervangfeestdag"?"Vervangfeestdag":a.type==="recup"?"Recup":a.type==="ziekte"?"Ziekte":a.type;
-    const extraReden=[`Aanvraag ingetrokken (${soortTxt})`,a.reden].filter(Boolean).join(" – ");
-    await db.functions.invoke("meld-aanvraag",{
-      body:{
-        type:"annulatie",
-        start_datum:a.start_datum,
-        eind_datum:a.eind_datum,
-        uren_per_dag:a.uren_per_dag,
-        reden:extraReden,
-        attest_pad:null
-      }
-    });
-  }
+  if(error)return alert("Intrekken mislukt: "+error.message);
+  if(!a)return alert("Aanvraag ingetrokken, maar details voor mail niet gevonden.");
+  const soortTxt=a.type==="verlof"?"Verlof":a.type==="vervangfeestdag"?"Vervangfeestdag":a.type==="recup"?"Recup":a.type==="ziekte"?"Ziekte":a.type;
+  const extraReden=[`Aanvraag ingetrokken (${soortTxt})`,a.reden].filter(Boolean).join(" – ");
+  const{data:mRes,error:mErr}=await db.functions.invoke("meld-aanvraag",{
+    body:{
+      type:"annulatie",
+      start_datum:a.start_datum,
+      eind_datum:a.eind_datum,
+      uren_per_dag:a.uren_per_dag,
+      reden:extraReden,
+      attest_pad:null
+    }
+  });
+  if(mErr||mRes?.fout)alert("Mailmelding fout: "+(mRes?.fout||mErr.message));
   await load();render();
 }
 async function voegAttestToe(id,inp){
