@@ -19,11 +19,16 @@ button.out{background:#3a3340}button.sec{background:#fbe6fb;color:#a000a0}
 .badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
 .b-wacht{background:#fdf3df;color:#b7791f}.b-ok{background:#e5f2ea;color:#2f7d4f}.b-nee{background:#fbeaea;color:#c0392b}
 </style>
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="logo.png">
+<link id="m_link" rel="manifest" href="manifest.json">
+<link id="i_link" rel="apple-touch-icon" href="logo.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Uurregistratie">
+<meta id="t_meta" name="apple-mobile-web-app-title" content="Uurregistratie">
 <script>
+if(location.search.includes("kg")){
+  document.getElementById("m_link").href="manifest-kg.json";
+  document.getElementById("i_link").href="logo-kg.png";
+  document.getElementById("t_meta").content="KG Uren";
+}
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js");
   }
@@ -270,7 +275,22 @@ async function vraagVerlofAan(){
 }
 async function annuleerAanvraag(id){
   if(!confirm("Aanvraag intrekken?"))return;
-  await db.from("verlofaanvragen").delete().eq("id",id);
+  const a=aanvragen.find(x=>x.id===id);
+  const{error}=await db.from("verlofaanvragen").delete().eq("id",id);
+  if(!error&&a){
+    const soortTxt=a.type==="verlof"?"Verlof":a.type==="vervangfeestdag"?"Vervangfeestdag":a.type==="recup"?"Recup":a.type==="ziekte"?"Ziekte":a.type;
+    const extraReden=[`Aanvraag ingetrokken (${soortTxt})`,a.reden].filter(Boolean).join(" – ");
+    await db.functions.invoke("meld-aanvraag",{
+      body:{
+        type:"annulatie",
+        start_datum:a.start_datum,
+        eind_datum:a.eind_datum,
+        uren_per_dag:a.uren_per_dag,
+        reden:extraReden,
+        attest_pad:null
+      }
+    });
+  }
   await load();render();
 }
 async function voegAttestToe(id,inp){
