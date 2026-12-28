@@ -92,6 +92,7 @@ async function voegToe(){
 async function upd(id,veld,val){const{error}=await db.from("profiles").update({[veld]:val===""?null:val}).eq("id",id);await klaar(error?{fout:error.message}:null,"Opgeslagen")}
 async function hernoem(id){const n=prompt("Nieuwe naam");if(!n||!n.trim())return;await upd(id,"naam",n.trim())}
 async function pin(id){const p=prompt("Nieuwe pincode (4 tot 6 cijfers)");if(!p)return;const{error}=await db.rpc("zet_pin",{p_uid:id,p_pin:p});await klaar(error?{fout:error.message}:null,"Pincode ingesteld")}
+async function resetPin(id){if(!confirm("Pincode wissen? De medewerker kiest bij de volgende badge-scan zelf een nieuwe."))return;const{error}=await db.rpc("reset_pin",{p_uid:id});await klaar(error?{fout:error.message}:null,"Pincode gewist.")}
 async function badge(id){const c=prompt("Klik hier en scan nu de nieuwe NFC-badge op de lezer:");if(!c)return;const code=c.trim().toLowerCase();
 if(!/^[0-9a-f]{14}$/.test(code))return alert("Ongeldige code (moet 14 tekens zijn).");
 const{error}=await db.rpc("koppel_nfc_badge",{p_uid:id,p_badge_code:code});await klaar(error?{fout:error.message}:null,"NFC-badge gekoppeld.")}
@@ -213,7 +214,7 @@ ${tab==="tablets"?`
 </div>`:""}
   <div style="grid-column:1/-1"><label>Managers (1 of meerdere)</label><div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px;background:#f7f5f8;border:1px solid #e6dde6;border-radius:10px;align-items:center">${M.filter(x=>x[0]!==m.id).map(([mid,mnaam])=>{const list=Array.isArray(m.manager_ids)&&m.manager_ids.length?m.manager_ids:(m.manager_id?[m.manager_id]:[]);const chk=list.includes(mid);return `<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;margin:0;padding:3px 8px;background:${chk?"#f4e6f4":"#fff"};border:1px solid ${chk?"#a000a0":"#ddd"};border-radius:6px;cursor:pointer;color:#2a1f2a"><input type="checkbox" style="width:auto" ${chk?"checked":""} onchange="toggleMgr('${m.id}','${mid}',this.checked)">${esc(mnaam)}</label>`;}).join("")||'<span class="mu">— geen —</span>'}</div></div>
  </div>
- <div style="margin-top:8px"><button class="s" onclick="hernoem('${m.id}')">Naam wijzigen</button><button class="s" onclick="pin('${m.id}')">Pincode</button><button class="s" onclick="badge('${m.id}')">Nieuwe badge</button><button class="s" onclick="openRooster('${m.id}')">Uurrooster</button>
+ <div style="margin-top:8px"><button class="s" onclick="hernoem('${m.id}')">Naam wijzigen</button><button class="s" onclick="pin('${m.id}')">Pincode</button><button class="s" onclick="resetPin('${m.id}')">Reset pin</button><button class="s" onclick="badge('${m.id}')">Nieuwe badge</button><button class="s" onclick="openRooster('${m.id}')">Uurrooster</button>
  ${gl?`<button class="s" onclick="mailToevoegen('${m.id}')">E-mail toevoegen</button>`:`<button class="s" onclick="mailToevoegen('${m.id}')">E-mail wijzigen</button><button class="s" onclick="mailOpnieuw('${m.id}')">Wachtwoordmail opnieuw</button><button class="s" onclick="link('${m.id}')">Link kopiëren</button><button class="s" onclick="welkomstMail('${m.id}','${esc(m.email)}','${esc(m.naam)}')">Welkomstmail + link</button>`}
  ${zelf?"":m.badge_actief?`<button class="s d" onclick="actief('${m.id}',false)">Uitschakelen</button>`:`<button class="s" onclick="actief('${m.id}',true)">Inschakelen</button>`}</div></div>`}).join("")}
  `:""}
