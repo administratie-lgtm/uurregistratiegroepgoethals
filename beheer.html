@@ -92,7 +92,9 @@ async function voegToe(){
 async function upd(id,veld,val){const{error}=await db.from("profiles").update({[veld]:val===""?null:val}).eq("id",id);await klaar(error?{fout:error.message}:null,"Opgeslagen")}
 async function hernoem(id){const n=prompt("Nieuwe naam");if(!n||!n.trim())return;await upd(id,"naam",n.trim())}
 async function pin(id){const p=prompt("Nieuwe pincode (4 tot 6 cijfers)");if(!p)return;const{error}=await db.rpc("zet_pin",{p_uid:id,p_pin:p});await klaar(error?{fout:error.message}:null,"Pincode ingesteld")}
-async function badge(id){if(!confirm("Nieuwe badge maken? De oude badge werkt dan niet meer."))return;const{error}=await db.rpc("nieuwe_badge",{p_uid:id});await klaar(error?{fout:error.message}:null,"Nieuwe badge aangemaakt. Druk hem af via badges.html.")}
+async function badge(id){const c=prompt("Klik hier en scan nu de nieuwe NFC-badge op de lezer:");if(!c)return;const code=c.trim().toLowerCase();
+if(!/^[0-9a-f]{14}$/.test(code))return alert("Ongeldige code (moet 14 tekens zijn).");
+const{error}=await db.rpc("koppel_nfc_badge",{p_uid:id,p_badge_code:code});await klaar(error?{fout:error.message}:null,"NFC-badge gekoppeld.")}
 async function mailToevoegen(id){const e=prompt("E-mailadres van deze medewerker");if(!e)return;await klaar(await fn({actie:"email_toevoegen",id,email:e}),"E-mailadres toegevoegd en uitnodiging verstuurd.")}
 async function mailOpnieuw(id){await klaar(await fn({actie:"mail_opnieuw",id}),"Mail om een wachtwoord te kiezen is opnieuw verstuurd.")}
 async function link(id){const r=await fn({actie:"link",id});if(r.fout){msg={c:"bad",t:r.fout}}else{let k="";try{await navigator.clipboard.writeText(r.link);k="Link gekopieerd. "}catch{}msg={c:"ok",t:k+"Stuur deze persoonlijke link door (geldig ongeveer 1 uur, werkt één keer): "+r.link}}render()}
