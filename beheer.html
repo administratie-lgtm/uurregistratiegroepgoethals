@@ -27,7 +27,7 @@ const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY), $=id=>document.getEle
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const DAGEN=["ma","di","wo","do","vr","za","zo"],DAG_LABEL={ma:"Ma",di:"Di",wo:"Wo",do:"Do",vr:"Vr",za:"Za",zo:"Zo"};
 const STD_WEEK={ma:8,di:8,wo:8,do:8,vr:6,za:0,zo:0};
-let me,mensen=[],plaatsen=[],msg=null,tab="medewerkers";
+let me,mensen=[],plaatsen=[],kiosken=[],voorraad=[],msg=null,tab="medewerkers";
 let nRooster={startdatum:new Date().toISOString().split("T").at(0),weken:[{...STD_WEEK}]};
 function zetNieuwCyclusLengte(n){
   const a=parseInt(n,10)||1;
@@ -68,7 +68,7 @@ const opt=(arr,sel,leeg)=>(leeg?`<option value="">${leeg}</option>`:"")+arr.map(
 async function init(){const{data:{session}}=await db.auth.getSession();if(!session)return login();me=session.user;await load();render()}
 function login(){$("app").innerHTML=`<div class="card"><h3>Aanmelden als admin</h3><label>E-mail</label><input id="em" type="email"><label>Wachtwoord</label><input id="pw" type="password"><button onclick="inlog()">Aanmelden</button><div id="lm"></div></div>`}
 async function inlog(){const{error}=await db.auth.signInWithPassword({email:$("em").value,password:$("pw").value});if(error)$("lm").innerHTML=`<div class="msg bad">${esc(error.message)}</div>`;else init()}
-async function load(){const[a,b,c]=await Promise.all([db.from("profiles").select("id,naam,email,rol,manager_id,manager_ids,standaard_plaats_id,badge_actief,bedrijf,rooster,verlofsaldo,overurensaldo,mag_thuiswerken,mag_werven,thuis_adres,thuis_lat,thuis_lng,thuis_straal_m,mag_tweede_start").order("naam"),db.from("plaatsen").select("*").order("naam"),db.from("kiosken").select("*").eq("actief",true).order("created_at",{ascending:false})]);mensen=a.data||[];plaatsen=b.data||[];kiosken=c.data||[]}
+async function load(){const [a,b,c,d]=await Promise.all([db.from("profiles").select("id,naam,email,rol,manager_id,manager_ids,standaard_plaats_id,badge_actief,badge_code,bedrijf,rooster,verlofsaldo,overurensaldo,mag_thuiswerken,mag_werven,thuis_adres,thuis_lat,thuis_lng,thuis_straal_m,mag_tweede_start").order("naam"),db.from("plaatsen").select("*").order("naam"),db.from("kiosken").select("*").eq("actief",true).order("created_at",{ascending:false}),db.from("nfc_voorraad").select("*")]);mensen=a.data||[];plaatsen=b.data||[];kiosken=c.data||[];voorraad=d.data||[]}
 async function fn(body){const{data,error}=await db.functions.invoke("beheer-medewerkers",{body});
  if(error){let t=error.message;try{t=(await error.context.json()).fout||t}catch{}return{fout:t}}return data}
 async function klaar(r,ok){msg=r&&r.fout?{c:"bad",t:r.fout}:{c:"ok",t:ok};await load();render()}
@@ -115,7 +115,7 @@ $("app").innerHTML=`
 </div>
 ${msg?`<div class="msg ${msg.c}">${esc(msg.t)}</div>`:""}
 ${tab==="medewerkers"?`
- <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">Nieuwe medewerker</h3><button type="button" class="s" onclick="jaarwisselVerlof()">🗓️ Jaarwissel verlof</button></div><div class="g">
+ <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">Nieuwe medewerker</h3><div><button type="button" class="s" onclick="exportBadgesCsv()">📥 Badgelijst (Excel)</button><button type="button" class="s" onclick="jaarwisselVerlof()">🗓️ Jaarwissel verlof</button></div></div><div class="g">
  <div><label>Naam</label><input id="n_naam"></div>
  <div><label>E-mail (leeg laten = enkel tablet)</label><input id="n_em" type="email"></div>
  <div><label>Rol</label><select id="n_rol">${opt([["medewerker","Medewerker"],["manager","Manager"],["admin","Admin"]],"medewerker")}</select></div>
@@ -190,7 +190,7 @@ ${tab==="tablets"?`
 </div>
  `:""}${tab==="medewerkers"?`${mensen.map(m=>{const gl=geenLogin(m.email),zelf=m.id===me.id;return `<div class="card" style="padding:12px 14px;margin-bottom:10px">
  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
- <div><b>${esc(m.naam)}</b> ${gl?'<span class="tag u">enkel tablet</span>':`<span class="tag">${esc(m.email)}</span>`}${m.badge_actief?"":' <span class="tag u">uitgeschakeld</span>'}</div>
+ <div><b>${esc(m.naam)}</b>${(()=>{const v=voorraad.find(x=>x.badge_code===m.badge_code);return v?` <span class="tag">Badge #${v.badge_nr}</span>`:m.badge_code?` <span class="tag u">Oude QR-badge</span>`:""})()} ${gl?'<span class="tag u">enkel tablet</span>':`<span class="tag">${esc(m.email)}</span>`}${m.badge_actief?"":' <span class="tag u">uitgeschakeld</span>'}</div>
  <div style="display:flex;gap:14px;flex-wrap:wrap"><label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;cursor:pointer;color:#2a1f2a"><input type="checkbox" style="width:auto" ${m.mag_werven?"checked":""} onchange="upd('${m.id}','mag_werven',this.checked)"> Mag werven klokken</label><label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;cursor:pointer;color:#2a1f2a"><input type="checkbox" style="width:auto" ${m.mag_thuiswerken?"checked":""} onchange="upd('${m.id}','mag_thuiswerken',this.checked)"> Mag thuiswerken</label><label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;cursor:pointer;color:#2a1f2a"><input type="checkbox" style="width:auto" ${m.mag_tweede_start?"checked":""} onchange="upd('${m.id}','mag_tweede_start',this.checked)"> 2de startlocatie (thuis)</label></div>
  </div>
  <div class="g" style="margin-top:4px;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -476,5 +476,6 @@ async function opslaanJaarwissel(){
   await load();
   render();
 }
+function exportBadgesCsv(){const rijen=["Badge Nr;Badgecode;Medewerker;Bedrijf;Status",...voorraad.sort((a,b)=>a.badge_nr-b.badge_nr).map(v=>{const m=mensen.find(x=>x.badge_code===v.badge_code);return`${v.badge_nr};${v.badge_code};${m?m.naam:"(Vrij / niet toegewezen)"};${m?.bedrijf||""};${m?(m.badge_actief?"Actief":"Uitgeschakeld"):"Op voorraad"}`})];const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+rijen.join("\n")],{type:"text/csv;charset=utf-8"}));a.download="overzicht_nfc_badges.csv";a.click()}
 init();
 </script></body></html>
