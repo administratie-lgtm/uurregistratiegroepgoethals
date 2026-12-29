@@ -43,12 +43,13 @@ async function ident(methode, code, user) {
   if (error || !data || !data.ok) return reset({ c: "bad", t: FOUT[data?.fout] || "Geen verbinding. Probeer opnieuw." });
 
   if (methode === "badge" && data.heeft_pin === false) {
-    return nieuwePinInvoer(code, esc(data.naam).replace(/'/g, ""));
-  }
-
-  toonActies(methode, code, user, data);
+  return nieuwePinInvoer(code, esc(data.naam).replace(/'/g, ""));
 }
-
+if (methode === "badge" && !data.dag_open) {
+  return doe(methode, code, user, "dag_start");
+}
+toonActies(methode, code, user, data);
+}
 function toonActies(methode, code, user, data) {
   const rij = data.regs.map(r => `${({ dag_start: "Start", dag_einde: "Einde", pauze_start: "Pauze", pauze_einde: "Pauze voorbij" })[r.type]} ${hm(r.tijd)}`).join(" · ");
   const b = (t, ty, c = "") => `<button class="${c}" onclick="doe('${methode}','${code}','${user || ""}','${ty}')">${t}</button>`;
@@ -56,7 +57,6 @@ function toonActies(methode, code, user, data) {
   $("app").innerHTML = `<div class="big">Hallo ${esc(data.naam)}</div><div class="mu">${esc(rij) || "Nog niets geregistreerd vandaag"}</div><div style="margin-top:20px">${knoppen}</div><button class="sec" onclick="reset()">Annuleren</button>`;
   arm(15);
 }
-
 function nieuwePinInvoer(badgeCode, naam, pin = "", fout = "") {
   arm(45);
   if (pin.length > 6) pin = pin.slice(0, 6);
