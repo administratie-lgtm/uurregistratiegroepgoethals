@@ -142,27 +142,31 @@ async function berekenRecupSaldo(){
   if(tab==="verlof")render();
 }
 async function activeerPush(){
-  if(!("Notification" in window)||!("serviceWorker" in navigator))return alert("Push-meldingen worden op dit toestel/browser niet ondersteund.");
-  const perm=await Notification.requestPermission();
-  if(perm!=="granted")return alert("Toestemming voor meldingen is geweigerd.");
-  const reg=await navigator.serviceWorker.register("sw.js");
-  await navigator.serviceWorker.ready;
-  // Plak hieronder jouw VAPID_PUBLIC_KEY uit Supabase -> Edge Functions -> Secrets
-  const vapidPublicKey="BD_MOG0Di2BVDOivh-Jc17XhcLSp1aWDsVoOORtRC8zUom_nPzREpG9t7GabcJYdbmmhjSaHZHqyakjZW5Ah6-k";
-  const pad="=".repeat((4-vapidPublicKey.length%4)%4);
-  const b64=(vapidPublicKey+pad).replace(/-/g,"+").replace(/_/g,"/");
-  const raw=atob(b64), key=new Uint8Array(raw.length);
-  for(let i=0;i<raw.length;i++)key[i]=raw.charCodeAt(i);
+  try{
+    if(!("Notification" in window)||!("serviceWorker" in navigator))return alert("Push-meldingen worden op dit toestel/browser niet ondersteund.");
+    const perm=await Notification.requestPermission();
+    if(perm!=="granted")return alert("Toestemming voor meldingen is geweigerd.");
+    let reg=await navigator.serviceWorker.getRegistration();
+    if(!reg)reg=await navigator.serviceWorker.register("sw.js");
+    reg=await navigator.serviceWorker.ready;
+    const vapidPublicKey="BD_MOG0Di2BVDOivh-Jc17XhcLSp1aWDsVoOORtRC8zUom_nPZREpG9t7GabcJYdbmmhjSAHzHqyakjZW5Ah6-k";
+    const pad="=".repeat((4-vapidPublicKey.length%4)%4);
+    const b64=(vapidPublicKey+pad).replace(/-/g,"+").replace(/_/g,"/");
+    const raw=atob(b64), key=new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++)key[i]=raw.charCodeAt(i);
 
-  let sub=await reg.pushManager.getSubscription();
-  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key.buffer});
-  const j=sub.toJSON();
-  const{error}=await db.from("push_subscriptions").upsert(
-    {user_id:me.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},
-    {onConflict:"endpoint"}
-  );
-  if(error)return alert("Opslaan mislukt: "+error.message);
-  alert("Push-meldingen zijn geactiveerd op dit toestel!");
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key.buffer});
+    const j=sub.toJSON();
+    const{error}=await db.from("push_subscriptions").upsert(
+      {user_id:me.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},
+      {onConflict:"endpoint"}
+    );
+    if(error)return alert("Opslaan mislukt: "+error.message);
+    alert("Push-meldingen zijn geactiveerd op dit toestel!");
+  }catch(e){
+    alert("Push fout: "+(e?.message||e));
+  }
 }
 async function init(){const{data:{session}}=await db.auth.getSession();if(!session)return login();me=session.user;await load();render()}
 function login(){$("app").innerHTML=`<div class="card"><h2>Aanmelden</h2><input id="em" type="email" placeholder="E-mail"><input id="pw" type="password" placeholder="Wachtwoord"><button onclick="inlog()">Aanmelden</button><div id="lm"></div></div>`}
