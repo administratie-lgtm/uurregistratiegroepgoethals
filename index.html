@@ -149,7 +149,7 @@ async function activeerPush(){
     let reg=await navigator.serviceWorker.getRegistration();
     if(!reg)reg=await navigator.serviceWorker.register("sw.js");
     reg=await navigator.serviceWorker.ready;
-    const vapidPublicKey="BD_MOG0Di2BVDOivh-Jc17XhcLSp1aWDsVoOORtRC8zUom_nPZREpG9t7GabcJYdbmmhjSAHzHqyakjZW5Ah6-k";
+    const vapidPublicKey="BBEltHuFfrOzPJ-ruSNzopj1cqs8wv2YTA64UqWSnD91r7_B5X9NnttetkReJ_hulUDoLN7KcMfxy-jjOxRTSzg";
     const pad="=".repeat((4-vapidPublicKey.length%4)%4);
     const b64=(vapidPublicKey+pad).replace(/-/g,"+").replace(/_/g,"/");
     const raw=atob(b64), key=new Uint8Array(raw.length);
@@ -157,7 +157,6 @@ async function activeerPush(){
     let sub=await reg.pushManager.getSubscription();
     if(sub)await sub.unsubscribe();
     sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
-
     const j=sub.toJSON();
     const{error}=await db.from("push_subscriptions").upsert(
       {user_id:me.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},
