@@ -253,7 +253,7 @@ function klokDetails(lijst) {
     const blokken = bouwDagBlokken(lijst);
     for (const b of blokken) {
     const min = (b.start && b.eind) ? (b.eind.dt - b.start.dt) / 60000 : null;
-    if (blokken.length > 1 && !b.plaatsId && !b.notitie && min !== null && min < 1) continue;
+    if (blokken.length > 1 && min !== null && min < 1) continue;
     locL.push(plaatsenMap[b.plaatsId] || b.notitie || "-");
     inL.push(b.start ? t(b.start) : "Vergeten");
     uitL.push(b.eind ? t(b.eind) : "Bezig / vergeten");
