@@ -41,19 +41,15 @@ try{navigator.wakeLock&&navigator.wakeLock.request("screen")}catch{}}
 async function ident(methode, code, user) {
   const { data, error } = await db.rpc("kiosk_status", { p_kiosk: KID, p_secret: KSEC, p_methode: methode, p_code: code, p_user: user });
   if (error || !data || !data.ok) return reset({ c: "bad", t: FOUT[data?.fout] || "Geen verbinding. Probeer opnieuw." });
-
-  if (methode === "badge" && data.heeft_pin === false) {
-  return nieuwePinInvoer(code, esc(data.naam).replace(/'/g, ""));
-}
-if (methode === "badge" && !data.dag_open) {
-  return doe(methode, code, user, "dag_start");
-}
-toonActies(methode, code, user, data);
+  if (methode === "badge" && data.heeft_pin === false) return nieuwePinInvoer(code, esc(data.naam).replace(/'/g, ""));
+  if (methode === "badge" && !data.dag_open) return doe(methode, code, user, "dag_start", "stal");
+  if (methode === "badge" && data.dag_open && !data.pauze_open && !data.werf_open && !(data.mag_werven && data.heeft_werf)) return doe(methode, code, user, "werf_aan", "stal");
+  toonActies(methode, code, user, data);
 }
 function toonActies(methode, code, user, data) {
-  const rij = data.regs.map(r => `${({ dag_start: "Start", dag_einde: "Einde", pauze_start: "Pauze", pauze_einde: "Pauze voorbij" })[r.type]} ${hm(r.tijd)}`).join(" · ");
-  const b = (t, ty, c = "") => `<button class="${c}" onclick="doe('${methode}','${code}','${user || ""}','${ty}')">${t}</button>`;
-  let knoppen = !data.dag_open ? b("Dag starten", "dag_start") : data.pauze_open ? b("Pauze beëindigen", "pauze_einde") : b("Pauze starten", "pauze_start", "sec") + b("Dag beëindigen", "dag_einde", "out");
+  const rij = data.regs.map(r => `${({ dag_start: "Start", dag_einde: "Einde", pauze_start: "Pauze", pauze_einde: "Pauze voorbij", werf_aan: "Ingeklokt", werf_af: "Uitgeklokt" })[r.type] || r.type} ${hm(r.tijd)}`).join(" · ");
+  const b = (t, ty, c = "", doel = "stal") => `<button class="${c}" onclick="doe('${methode}','${code}','${user || ""}','${ty}','${doel}')">${t}</button>`;
+  let knoppen = !data.dag_open ? b("Dag starten", "dag_start") : data.pauze_open ? b("Pauze beëindigen", "pauze_einde") : data.werf_open ? b(data.open_plaats_type === "werf" ? "Vertrek van werf – uitklokken" : "Vertrek van stal – uitklokken", "werf_af") + b("Pauze starten", "pauze_start", "sec") + b("Dag beëindigen", "dag_einde", "out") : ((data.mag_werven && data.heeft_werf) ? b("Aankomst op stal – inklokken", "werf_aan", "", "stal") + b("Aankomst op werf – inklokken", "werf_aan", "sec", "werf") : b("Aankomst op stal – inklokken", "werf_aan", "", "stal")) + b("Pauze starten", "pauze_start", "sec") + b("Dag beëindigen", "dag_einde", "out");
   $("app").innerHTML = `<div class="big">Hallo ${esc(data.naam)}</div><div class="mu">${esc(rij) || "Nog niets geregistreerd vandaag"}</div><div style="margin-top:20px">${knoppen}</div><button class="sec" onclick="reset()">Annuleren</button>`;
   arm(15);
 }
@@ -72,7 +68,6 @@ function nieuwePinInvoer(badgeCode, naam, pin = "", fout = "") {
       <button class="k out" onclick="${pin.length >= 4 ? `bewaarNieuwePin('${badgeCode}','${naam}','${pin}')` : "void 0"}">OK</button>
     </div>`;
 }
-
 async function bewaarNieuwePin(badgeCode, naam, pin) {
   const { data, error } = await db.rpc("kiosk_kies_pin", { p_kiosk: KID, p_secret: KSEC, p_badge: badgeCode, p_pin: pin });
   if (error || !data?.ok) {
@@ -80,16 +75,17 @@ async function bewaarNieuwePin(badgeCode, naam, pin) {
   }
   ident("badge", badgeCode, null);
 }
-
-async function doe(methode, code, user, type) {
+async function doe(methode, code, user, type, doel = "stal") {
   clearTimeout(idle);
-  const { data, error } = await db.rpc("kiosk_klok", { p_kiosk: KID, p_secret: KSEC, p_methode: methode, p_code: code, p_user: user || null, p_type: type });
+  const { data, error } = await db.rpc("kiosk_klok", { p_kiosk: KID, p_secret: KSEC, p_methode: methode, p_code: code, p_user: user || null, p_type: type, p_doel_type: doel });
   if (error || !data?.ok) return reset({ c: "bad", t: FOUT[data?.fout] || "Registratie mislukt. Probeer opnieuw." });
-  const t = { dag_start: "Dag gestart", dag_einde: "Dag beëindigd", pauze_start: "Pauze gestart", pauze_einde: "Pauze beëindigd" }[type];
-  $("app").innerHTML = `<div class="msg ok big" style="color:#fff">✓ ${t}<br>${esc(data.naam)} · ${hm(data.tijd)}</div>`;
+  const t = { dag_start: "Dag gestart", dag_einde: "Dag beëindigd", pauze_start: "Pauze gestart", pauze_einde: "Pauze beëindigd", werf_aan: `Ingeklokt op ${data.doel_type === "werf" ? "werf" : "stal"} (${esc(data.plaats_naam || "")})`, werf_af: `Uitgeklokt (${esc(data.plaats_naam || "")})` }[type];
+  $("app").innerHTML = `<div class="msg ok big" style="color:#fff">✓ ${t}<br>${esc(data.naam)} · ${hm(data.tijd)}</div><p class="mu">Volgende badge kan direct scannen...</p><input id="nfc" type="text" inputmode="none" autocomplete="off" style="opacity:0;position:fixed;left:-9999px">`;
+  busy = false;
+  const i = $("nfc"); i.focus();
+  i.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); const c = i.value.trim().toLowerCase(); i.value = ""; if (!/^[0-9a-f]{14}$/.test(c)) return reset({ c: "bad", t: "Ongeldige badge." }); if (c === lastCode && Date.now() - lastTime < 3000) return; lastCode = c; lastTime = Date.now(); busy = true; ident("badge", c, null); } };
   timer = setTimeout(() => reset(), 3500);
 }
-
 async function pinView() {
   busy = true;
   const { data } = await db.rpc("kiosk_namen", { p_kiosk: KID, p_secret: KSEC });

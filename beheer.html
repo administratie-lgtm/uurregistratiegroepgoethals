@@ -133,7 +133,7 @@ ${tab==="tablets"?`
     <div><label>Naam tablet</label><input id="k_naam" placeholder="Bv. Tablet Kampelhof 1"></div>
     <div><label>Vaste locatie (stal / kantoor)</label>
       <select id="k_plaats">
-        ${plaatsen.map(p => `<option value="${p.id}">${esc(p.naam)}</option>`).join("")}
+        ${plaatsen.filter(p => p.type !== "werf").map(p => `<option value="${p.id}">${esc(p.naam)}</option>`).join("")}
       </select>
     </div>
   </div>
