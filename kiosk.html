@@ -42,14 +42,14 @@ async function ident(methode, code, user) {
   const { data, error } = await db.rpc("kiosk_status", { p_kiosk: KID, p_secret: KSEC, p_methode: methode, p_code: code, p_user: user });
   if (error || !data || !data.ok) return reset({ c: "bad", t: FOUT[data?.fout] || "Geen verbinding. Probeer opnieuw." });
   if (methode === "badge" && data.heeft_pin === false) return nieuwePinInvoer(code, esc(data.naam).replace(/'/g, ""));
-  if (methode === "badge" && !data.dag_open) return doe(methode, code, user, "dag_start", "stal");
+  if (methode === "badge" && !data.dag_open && !(data.mag_werven && data.heeft_werf)) return doe(methode, code, user, "dag_start", "stal");
   if (methode === "badge" && data.dag_open && !data.pauze_open && !data.werf_open && !(data.mag_werven && data.heeft_werf)) return doe(methode, code, user, "werf_aan", "stal");
   toonActies(methode, code, user, data);
 }
 function toonActies(methode, code, user, data) {
   const rij = data.regs.map(r => `${({ dag_start: "Start", dag_einde: "Einde", pauze_start: "Pauze", pauze_einde: "Pauze voorbij", werf_aan: "Ingeklokt", werf_af: "Uitgeklokt" })[r.type] || r.type} ${hm(r.tijd)}`).join(" · ");
   const b = (t, ty, c = "", doel = "stal") => `<button class="${c}" onclick="doe('${methode}','${code}','${user || ""}','${ty}','${doel}')">${t}</button>`;
-  let knoppen = !data.dag_open ? b("Dag starten", "dag_start") : data.pauze_open ? b("Pauze beëindigen", "pauze_einde") : data.werf_open ? b(data.open_plaats_type === "werf" ? "Vertrek van werf – uitklokken" : "Vertrek van stal – uitklokken", "werf_af") + b("Pauze starten", "pauze_start", "sec") + b("Dag beëindigen", "dag_einde", "out") : ((data.mag_werven && data.heeft_werf) ? b("Aankomst op stal – inklokken", "werf_aan", "", "stal") + b("Aankomst op werf – inklokken", "werf_aan", "sec", "werf") : b("Aankomst op stal – inklokken", "werf_aan", "", "stal")) + b("Pauze starten", "pauze_start", "sec") + b("Dag beëindigen", "dag_einde", "out");
+  let knoppen = !data.dag_open ? ((data.mag_werven && data.heeft_werf) ? b("Dag starten op stal", "dag_start", "", "stal") + b("Dag starten op werf", "dag_start", "sec", "werf") : b("Dag starten", "dag_start")) : data.pauze_open ? b("Pauze beëindigen", "pauze_einde") : data.werf_open ? b(data.open_plaats_type === "werf" ? "Vertrek van werf – uitklokken" : "Vertrek van stal – uitklokken", "werf_af") + b("Pauze starten", "pauze_start", "sec") + b("Dag beëindigen", "dag_einde", "out") : ((data.mag_werven && data.heeft_werf) ? b("Aankomst op stal – inklokken", "werf_aan", "", "stal") + b("Aankomst op werf – inklokken", "werf_aan", "sec", "werf") : b("Aankomst op stal – inklokken", "werf_aan", "", "stal")) + b("Pauze starten", "pauze_start", "sec") + b("Dag beëindigen", "dag_einde", "out");
   $("app").innerHTML = `<div class="big">Hallo ${esc(data.naam)}</div><div class="mu">${esc(rij) || "Nog niets geregistreerd vandaag"}</div><div style="margin-top:20px">${knoppen}</div><button class="sec" onclick="reset()">Annuleren</button>`;
   arm(15);
 }
