@@ -236,9 +236,9 @@ function groepeerPerWerkdag(regels, jaar, mnd) {
     } else if (x.type === "werf_af") {
       if (sub || dagStart) sluit(sub || dagStart, x);
       sub = null;
-      if (dagStart) dagStart = { ...x, plaats_id: dagStart.plaats_id, notitie: dagStart.notitie };
+      if (dagStart) dagStart = { ...x, plaats_id: null, notitie: null };
     } else if (x.type === "dag_einde") {
-      if (sub) { sluit(sub, x); sub = null; if (dagStart) dagStart = { ...x, plaats_id: dagStart.plaats_id, notitie: dagStart.notitie }; }
+      if (sub) { sluit(sub, x); sub = null; if (dagStart) dagStart = { ...x, plaats_id: null, notitie: null }; }
       else if (dagStart) { if ((x.dt - dagStart.dt) >= 60000 || !blokken.length) sluit(dagStart, x); dagStart = null; }
       else blokken.push({ start: null, eind: x, plaatsId: x.plaats_id, notitie: x.notitie || "" });
     }
@@ -253,7 +253,7 @@ function klokDetails(lijst) {
     const blokken = bouwDagBlokken(lijst);
     for (const b of blokken) {
     const min = (b.start && b.eind) ? (b.eind.dt - b.start.dt) / 60000 : null;
-    if (blokken.length > 1 && min !== null && min < 1) continue;
+    if (blokken.length > 1 && !b.plaatsId && !b.notitie) continue;
     locL.push(plaatsenMap[b.plaatsId] || b.notitie || "-");
     inL.push(b.start ? t(b.start) : "Vergeten");
     uitL.push(b.eind ? t(b.eind) : "Bezig / vergeten");
