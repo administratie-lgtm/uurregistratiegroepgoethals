@@ -57,17 +57,8 @@ function toonActies(methode, code, user, data) {
 function nieuwePinInvoer(badgeCode, naam, pin = "", fout = "") {
   arm(45);
   if (pin.length > 6) pin = pin.slice(0, 6);
-  $("app").innerHTML = `
-    <h2>Welkom ${naam}!</h2>
-    <p class="mu">Je hebt nog geen pincode.<br>Kies een persoonlijke pincode (4 tot 6 cijfers):</p>
-    ${fout ? `<div class="msg bad" style="color:#fff">${esc(fout)}</div>` : ""}
-    <div class="big">${"●".repeat(pin.length) || "&nbsp;"}</div>
-    <div>
-      ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="k" onclick="nieuwePinInvoer('${badgeCode}','${naam}','${pin + n}')">${n}</button>`).join("")}<br>
-      <button class="k sec" onclick="reset()">✗</button>
-      <button class="k" onclick="nieuwePinInvoer('${badgeCode}','${naam}','${pin}0')">0</button>
-      <button class="k out" onclick="${pin.length >= 4 ? `bewaarNieuwePin('${badgeCode}','${naam}','${pin}')` : "void 0"}">OK</button>
-    </div>`;
+  const okStyle = pin.length >= 4 ? 'background:#1f6b43;color:#fff' : 'background:#ddd;color:#888';
+  $("app").innerHTML = `<h2>Welkom ${naam}!</h2><p class="mu">Je hebt nog geen pincode.<br>Kies een persoonlijke pincode (4 tot 6 cijfers):</p>${fout ? `<div class="msg bad" style="color:#fff">${esc(fout)}</div>` : ""}<div class="big">${"●".repeat(pin.length) || "&nbsp;"}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:340px;margin:14px auto">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="k" style="margin:0;width:100%" onclick="nieuwePinInvoer('${badgeCode}','${naam}','${pin + n}')">${n}</button>`).join("")}<button class="k" style="margin:0;width:100%" onclick="reset()">X</button><button class="k" style="margin:0;width:100%" onclick="nieuwePinInvoer('${badgeCode}','${naam}','${pin}0')">0</button><button class="k" style="margin:0;width:100%;${okStyle}" onclick="${pin.length >= 4 ? `bewaarNieuwePin('${badgeCode}','${naam}','${pin}')` : "void 0"}">OK</button></div>`;
 }
 async function bewaarNieuwePin(badgeCode, naam, pin) {
   const { data, error } = await db.rpc("kiosk_kies_pin", { p_kiosk: KID, p_secret: KSEC, p_badge: badgeCode, p_pin: pin });
@@ -92,7 +83,11 @@ async function pinView() {
   const { data } = await db.rpc("kiosk_namen", { p_kiosk: KID, p_secret: KSEC });
   if (!data?.ok) return reset({ c: "bad", t: FOUT[data?.fout] || "Geen verbinding." });
   const lijst = (data.namen || []).sort((a, b) => a.naam.localeCompare(b.naam));
-  const tekenLijst = (q = "") => {
+    const tekenLijst = (q = "") => {
+    if (q.trim().length < 2) {
+      $("namenLijst").innerHTML = '<p class="mu">Typ minstens 2 letters van je naam...</p>';
+      return;
+    }
     const f = lijst.filter(n => n.naam.toLowerCase().includes(q.toLowerCase()));
     $("namenLijst").innerHTML = f.map(n =>
       `<button onclick="pinInvoer('${n.id}','${esc(n.naam).replace(/'/g, "")}')">${esc(n.naam)}</button>`
@@ -111,7 +106,7 @@ function pinInvoer(uid, naam, pin = "") {
   arm(30);
   if (pin.length > 6) pin = pin.slice(0, 6);
   const okStyle = pin.length >= 4 ? 'background:#1f6b43;color:#fff' : 'background:#ddd;color:#888';
-  $("app").innerHTML = `<h2>${naam}</h2><div class="big">${"●".repeat(pin.length) || "&nbsp;"}</div><div>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="k" onclick="pinInvoer('${uid}','${naam}','${pin + n}')">${n}</button>`).join("")}<br><button class="k" onclick="reset()">X</button><button class="k" onclick="pinInvoer('${uid}','${naam}','${pin}0')">0</button><button class="k" style="${okStyle}" onclick="${pin.length >= 4 ? `ident('pin','${pin}','${uid}')` : "void 0"}">OK</button></div>`;
+  $("app").innerHTML = `<h2>${naam}</h2><div class="big">${"●".repeat(pin.length) || "&nbsp;"}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:340px;margin:14px auto">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="k" style="margin:0;width:100%" onclick="pinInvoer('${uid}','${naam}','${pin + n}')">${n}</button>`).join("")}<button class="k" style="margin:0;width:100%" onclick="reset()">X</button><button class="k" style="margin:0;width:100%" onclick="pinInvoer('${uid}','${naam}','${pin}0')">0</button><button class="k" style="margin:0;width:100%;${okStyle}" onclick="${pin.length >= 4 ? `ident('pin','${pin}','${uid}')` : "void 0"}">OK</button></div>`;
 }
 scanView();
 </script></body></html>
