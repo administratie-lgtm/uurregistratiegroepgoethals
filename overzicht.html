@@ -250,7 +250,10 @@ const werkMinuten = lijst => bouwDagBlokken(lijst).reduce((s, b) => (b.start && 
 function klokDetails(lijst) {
   const t = x => x.dt.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) + (x.volgendeDag ? " (+1)" : "");
   const locL = [], inL = [], uitL = [], duurL = [], pauzeL = [];
-  for (const b of bouwDagBlokken(lijst)) {
+    const blokken = bouwDagBlokken(lijst);
+    for (const b of blokken) {
+    const min = (b.start && b.eind) ? (b.eind.dt - b.start.dt) / 60000 : null;
+    if (blokken.length > 1 && !b.plaatsId && !b.notitie && min !== null && min < 1) continue;
     locL.push(plaatsenMap[b.plaatsId] || b.notitie || "-");
     inL.push(b.start ? t(b.start) : "Vergeten");
     uitL.push(b.eind ? t(b.eind) : "Bezig / vergeten");
